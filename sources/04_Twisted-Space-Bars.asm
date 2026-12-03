@@ -958,7 +958,8 @@ horiz_scrolltext_init
 	CNOP 0,4
 hst_get_text_softscroll
 	moveq	#hst_text_char_x_size-1,d0
-	and.w	(a0),d0			; x&$f
+	and.w	(a0),d0			; x scroll
+	ror.w	#4,d0			; adjust scroll bits
 	move.w	d0,hst_text_softscroll(a3)
 	rts
 
@@ -990,9 +991,8 @@ hst_horiz_scroll
 	ADDF.W	(hst_text_x_position/8)+(hst_text_y_position*pf1_plane_width*pf1_depth3),a0 ; y centering, skip 32 pixel
 	moveq	#0,d0
 	move.w	hst_text_softscroll(a3),d0
-	ror.w	#4,d0			; adjust bits
 	or.w	#BC0F_SRCA|BC0F_DEST|ANBNC|ANBC|ABNC|ABC,d0 ; minterm D = A
-	swap	d0
+	swap	d0			; high word: BLTCON0, low word: BLTCON1
 	WAITBLIT
 	move.l	d0,BLTCON0-DMACONR(a6)
 	moveq	#-1,d0
@@ -1102,11 +1102,11 @@ tb313_get_yz_coordinates_loop2
 	add.w	d2,d1			; y angle - 90°
 	ext.w	d1
 	move.w	d1,(a1)+		; z vector
-	MULUF.L tb313_y_radius*2,d0,d1	; yr' = (yr*sin(w))/2^15
-	swap	d0
-	add.w	a4,d0			; y' + y radius center
-	muls.w	WORD_SIZE(a0,d2.w*4),d0	; y' = (yr*sin(w))/2^15
-	swap	d0
+	MULUF.L tb313_y_radius*2,d0,d1	; yr' = yr*sin(w)
+	swap	d0			; /2^16
+	add.w	a4,d0			; yr' + y radius center
+	muls.w	WORD_SIZE(a0,d2.w*4),d0	; y' = yr*sin(w)
+	swap	d0			; /2^16
 	add.w	a2,d0			; y' + y center
 	MULUF.W cl2_extension1_size/4,d0,d1 ; y offset in cl
 	move.w	d0,(a1)+
@@ -1141,19 +1141,19 @@ tb312_get_yz_coordinates
 	moveq	#cl2_display_width-1,d7	; number of columns
 tb312_get_yz_coordinates_loop1
 	move.l	(a0,d5.w*4),d0		; sin(w)
-	MULUF.L tb312_y_radius*2,d0,d1
+	MULUF.L tb312_y_radius*2,d0,d1	; y' = yr*sin(w)
 	move.w	d4,d2			; y angle
-	swap	d0
+	swap	d0			; /2^16
 	add.w	a4,d0			; y' + y radius center
 	moveq	#tb_bars_number-1,d6
 tb312_get_yz_coordinates_loop2
-	moveq	#-(sine_table_length/4),d1 ; - 90°
-	add.w	d2,d1			; y center - 90°
+	moveq	#-(sine_table_length/4),d1 ; cos angle
+	add.w	d2,d1			; y center - cos angle
 	ext.w	d1
 	move.w	d1,(a1)+		; z vector
 	move.w	WORD_SIZE(a0,d2.w*4),d1	; sin(w)
-	muls.w	d0,d1			; y' = (yr*sin(w))/2^15
-	swap	d1
+	muls.w	d0,d1			; y' = yr*sin(w)
+	swap	d1			; /2^16
 	add.w	a2,d1			; y' + y center
 	MULUF.W cl2_extension1_size/4,d1,a5 ; y offset in cl
 	move.w	d1,(a1)+
@@ -1189,16 +1189,16 @@ sprite_fader_in_skip
 	MOVEF.W sprf_rgb8_colors_number*3,d6 ; RGB counter
 	lea	sine_table,a0
 	move.l	(a0,d2.w*4),d0		; sin(w)
-	MULUF.L sprfi_rgb8_fader_radius*2,d0 ; y' = (yr*sin(w))/2^15
-	swap	d0
+	MULUF.L sprfi_rgb8_fader_radius*2,d0 ; y' = yr*sin(w)
+	swap	d0			; /2^16
 	ADDF.W	sprfi_rgb8_fader_center,d0
 	lea	spr_rgb8_color_table+(sprf_rgb8_color_table_offset*LONGWORD_SIZE)(pc),a0 ; colors buffer
 	lea	sprfi_rgb8_color_table+(sprf_rgb8_color_table_offset*LONGWORD_SIZE)(pc),a1 ; destination colors
 	move.w	d0,a5			; increase/decrease blue
 	swap	d0
-	clr.w	d0
+	clr.w	d0			; R80000
 	move.l	d0,a2			; increase/decrease red
-	lsr.l	#8,d0
+	lsr.l	#8,d0			; 00G800
 	move.l	d0,a4			; increase/decrease green
 	MOVEF.W sprf_rgb8_colors_number-1,d7
 	bsr	sprf_rgb8_fader_loop
@@ -1227,16 +1227,16 @@ sprite_fader_out_skip
 	MOVEF.W sprf_rgb8_colors_number*3,d6 ; RGB counter
 	lea	sine_table,a0
 	move.l	(a0,d2.w*4),d0		; sin(w)
-	MULUF.L sprfo_rgb8_fader_radius*2,d0,d1 ; y' = (yr*sin(w))/2^15
-	swap	d0
+	MULUF.L sprfo_rgb8_fader_radius*2,d0,d1 ; y' = yr*sin(w)
+	swap	d0			; /2^16
 	ADDF.W	sprfo_rgb8_fader_center,d0
 	lea	spr_rgb8_color_table+(sprf_rgb8_color_table_offset*LONGWORD_SIZE)(pc),a0 ; colors buffer
 	lea	sprfo_rgb8_color_table+(sprf_rgb8_color_table_offset*LONGWORD_SIZE)(pc),a1 ; destination colors
 	move.w	d0,a5			; increase/decrease blue
 	swap	d0
-	clr.w	d0
+	clr.w	d0			; R80000
 	move.l	d0,a2			; increase/decrease red
-	lsr.l	#8,d0
+	lsr.l	#8,d0			; 00G800
 	move.l	d0,a4			; increase/decrease green
 	MOVEF.W sprf_rgb8_colors_number-1,d7
 	bsr.s	sprf_rgb8_fader_loop

@@ -1,4 +1,3 @@
-; Requirements
 ; 68020+
 ; AGA PAL
 ; 3.0+
@@ -538,8 +537,8 @@ blind_colorcycle512
 	move.w	d0,bcc512_step3_angle(a3)
 	lea	sine_table,a0	
 	move.l	(a0,d1.w*4),d4		; cos(w)
-	MULUF.L bcc512_step3_radius*2,d4,d0 ; r' = r*cow(w)/2^15
-	swap	d4
+	MULUF.L bcc512_step3_radius*2,d4,d0 ; r' = r*cos(w)
+	swap	d4			; /2^16
 	ADDF.W	bcc512_step3_center,d4
 	move.w	bcc512_bplam_table_start(a3),d3
 	move.w	d3,d0		
@@ -569,7 +568,7 @@ blind_colorcycle512
 blind_colorcycle512_loop1
 	move.w	d3,d2			; table start
 	IFNE bcc512_bplam_table_length_256
-		swap	d7
+		swap	d7		; overflow
 	ENDC
 	moveq	#(bcc512_lamellas_number/2)-1,d6
 blind_colorcycle512_loop2
@@ -604,7 +603,7 @@ blind_colorcycle512_loop3
 	ELSE
 		sub.w	d4,d3		; next entry
 		and.w	d7,d3		; remove overflow
-		swap	d7
+		swap	d7		; loop counter
 	ENDC
 	add.l	a3,a1			; 2nd quadrant penultimate column
 	add.l	a7,a2			; 1st quadrant next column
@@ -649,13 +648,13 @@ blind_colorcycle514
 	IFEQ bcc514_bplam_table_length_256
 		moveq	#(cl2_display_width/2)-1,d7 ; number of columns
 	ELSE
-		swap	d7
-		move.w	#(cl2_display_width/2)-1,d7 ; number of columns
+		swap	d7		; high word: overflow
+		move.w	#(cl2_display_width/2)-1,d7 ; low word: loop counter
 	ENDC
 blind_colorcycle514_loop1
 	move.w	d3,d2			; table start
 	IFNE bcc514_bplam_table_length_256
-		swap d7
+		swap d7			; overflow
 	ENDC
 	moveq	#(bcc514_lamellas_number/2)-1,d6
 blind_colorcycle514_loop2
@@ -685,17 +684,17 @@ blind_colorcycle514_loop3
 		and.w	d7,d2		; remove overflow
 	ENDC
 	dbf	d6,blind_colorcycle514_loop2
-	move.l	(a3,d4.w*4),d0
-	MULUF.L bcc514_step2_radius*2,d0
-	swap	d0
+	move.l	(a3,d4.w*4),d0		; sin(w)
+	MULUF.L bcc514_step2_radius*2,d0 ; step2' = step2*sin(w)
+	swap	d0			; /2^16
 	addq.b	#bcc514_step2_angle_step,d4
-	add.w	#bcc514_step2_center,d0
+	add.w	#bcc514_step2_center,d0	; step2' + center
 	IFEQ bcc514_bplam_table_length_256
 		sub.b	d0,d3		; next entry
 	ELSE
 		sub.w	d0,d3		; next entry
 		and.w	d7,d3		; remove overflow
-		swap	d7
+		swap	d7		; loop counter
 	ENDC
 	ADDF.W	(cl2_extension1_size*(bcc514_lamellas_number/2)*bcc514_lamella_height)-LONGWORD_SIZE,a1 ; 2nd quadrant penultimate column
 	add.l	a7,a2		; 1st quadrant next column

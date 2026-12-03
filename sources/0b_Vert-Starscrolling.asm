@@ -746,18 +746,18 @@ vss_init_xy_coordinates_loop1
 vss_init_xy_coordinates_loop2
 	mulu.w	VHPOSR-DMACONR(a6),d1	; f(x)*a
 	move.w	VHPOSR-DMACONR(a6),d0
-	swap	d0
+	swap	d0			; high word: f(x)*a
 	move.b	CIATODLOW(a4),d0
-	lsl.w	#8,d0
+	lsl.w	#8,d0			; high byte: CIATODLO
 	move.b	CIATODLOW(a5),d0	; b
 	add.l	d0,d1			; (f(x)*a)+b
 	and.l	d3,d1			; only low word
 	mulu.w	VHPOSR-DMACONR(a6),d2	; f(y)*a
 	divu.w	d4,d1			; [(f(x)*a)+b]/mod
 	move.w	VHPOSR-DMACONR(a6),d0
-	swap	d0
+	swap	d0			; high word: f(x)*a
 	move.b	CIATODLOW(a4),d0
-	lsl.w	#8,d0
+	lsl.w	#8,d0			; high byte: CIATODLO
 	move.b	CIATODMID(a5),d0	; b
 	add.l	d0,d2			; (f(y)*a)+b
 	swap	d1			; division remainder
@@ -902,7 +902,7 @@ vert_starscrolling_loop1
 	move.l	d2,BLTCMOD-DMACONR(a6)
 	swap	d2			; swap moduli
 	move.l	d2,BLTAMOD-DMACONR(a6)
-	swap	d7			
+	swap	d7			; high word: loop counter
 	moveq	#vss_stars_per_plane_number-1,d6
 vert_starscrolling_loop2
 	moveq	#0,d0
@@ -916,9 +916,9 @@ vert_starscrolling_loop2
 vert_starscrolling_skip
 	move.w	d1,(a0)+
 	MULUF.W vss_bplam_buffer_x_size/2,d1,d7 ; y offset in buffer
-	add.w	d0,d1			; x offset+y offset
-	swap	d0			; shift
-	add.w	d1,d1			; xy offset
+	add.w	d0,d1			; add x offset
+	swap	d0			; x shift
+	MULUF.W	2,d1			; xy offset
 	add.l	a4,d1			; add playfield address
 	WAITBLIT
 	move.w	d0,BLTCON1-DMACONR(a6)
@@ -977,7 +977,7 @@ vss_copy_bplam_buffer
 	MOVEF.W cl2_display_y_size-1,d7
 vss_copy_bplam_buffer_loop
 	movem.l (a0)+,d0-d6		; fetch 28x BPLAM
-	move.b	d0,LONGWORD_SIZE*3(a1)	; BPLCON4 high
+	move.b	d0,LONGWORD_SIZE*3(a1)	; store BPLCON4 high
 	swap	d0
 	move.b	d0,LONGWORD_SIZE*1(a1)
 	lsr.l	#8,d0
@@ -1076,16 +1076,16 @@ image_fader_in_skip
 	MOVEF.W if_rgb8_colors_number*3,d6 ; RGB counter
 	lea	sine_table,a0	
 	move.l	(a0,d2.w*4),d0		; sin(w)
-	MULUF.L ifi_rgb8_fader_radius*2,d0 ; y' = (yr*sin(w))/2^15
-	swap	d0
+	MULUF.L ifi_rgb8_fader_radius*2,d0 ; y' = yr*sin(w)
+	swap	d0			; /2^16
 	addq.w	#ifi_rgb8_fader_center,d0
 	lea	pf1_rgb8_color_table+(if_rgb8_color_table_offset*LONGWORD_SIZE)(pc),a0 ; colors buffer
 	lea	ifi_rgb8_color_table+(if_rgb8_color_table_offset*LONGWORD_SIZE)(pc),a1 ; destination colors
 	move.w	d0,a5			; increase/decrease blue
 	swap	d0
-	clr.w	d0
+	clr.w	d0			; R80000
 	move.l	d0,a2			; increase/decrease red
-	lsr.l	#8,d0
+	lsr.l	#8,d0			; 00G800
 	move.l	d0,a4			; increase/decrease green
 	MOVEF.W if_rgb8_colors_number-1,d7
 	bsr	if_rgb8_fader_loop
@@ -1113,16 +1113,16 @@ image_fader_out_skip
 	MOVEF.W if_rgb8_colors_number*3,d6 ; RGB counter
 	lea	sine_table,a0	
 	move.l	(a0,d2.w*4),d0		; sin(w)
-	MULUF.L ifo_rgb8_fader_radius*2,d0,d1 ; y' = (yr*sin(w))/2^15
-	swap	d0
+	MULUF.L ifo_rgb8_fader_radius*2,d0,d1 ; y' = yr*sin(w)
+	swap	d0			; /2^16
 	addq.w	#ifo_rgb8_fader_center,d0
 	lea	pf1_rgb8_color_table+(if_rgb8_color_table_offset*LONGWORD_SIZE)(pc),a0 ; colors buffer
 	lea	ifo_rgb8_color_table+(if_rgb8_color_table_offset*LONGWORD_SIZE)(pc),a1 ; destination colors
 	move.w	d0,a5			; increase/decrease blue
 	swap	d0
-	clr.w	d0
+	clr.w	d0			; R80000
 	move.l	d0,a2			; increase/decrease red
-	lsr.l	#8,d0
+	lsr.l	#8,d0			; 00G800
 	move.l	d0,a4			; increase/decrease green
 	MOVEF.W if_rgb8_colors_number-1,d7
 	bsr.s	if_rgb8_fader_loop
@@ -1156,8 +1156,8 @@ image_pixel_fader_in_skip1
 	move.w	d0,ipfi_delay_angle(a3)
 	lea	sine_table,a0
 	move.l	(a0,d2.w*4),d0		; sin(w)
-	MULUF.L	ipfi_delay_radius*2,d0,d1 ; delay' = (delay*sin(w))/2^16
-	swap	d0
+	MULUF.L	ipfi_delay_radius*2,d0,d1 ; delay' = delay*sin(w)
+	swap	d0			; /2^16
 	addq.w	#ipfi_delay_center,d0
 	move.w	d0,ipfi_counter(a3)
 	moveq	#ipf_source_size,d3
@@ -1206,8 +1206,8 @@ image_pixel_fader_skip1
 	move.w	d0,ipfo_delay_angle(a3)
 	lea	sine_table,a0
 	move.l	(a0,d2.w*4),d0		; sin(w)
-	MULUF.L	ipfo_delay_radius*2,d0	; delay' = (delay*sin(w))/2^16
-	swap	d0
+	MULUF.L	ipfo_delay_radius*2,d0	; delay' = delay*sin(w)
+	swap	d0			; /2^16
 	ADDF.W	ipfo_delay_center,d0
 	move.w	d0,ipfo_counter(a3)
 	moveq	#ipf_source_size,d3

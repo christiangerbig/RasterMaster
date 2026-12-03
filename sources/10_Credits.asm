@@ -961,16 +961,16 @@ image_fader_in_skip
 	MOVEF.W if_rgb8_colors_number*3,d6 ; RGB counter
 	lea	sine_table,a0	
 	move.l	(a0,d2.w*4),d0		; sin(w)
-	MULUF.L ifi_rgb8_fader_radius*2,d0,d1 ; y' = (yr*sin(w))/2^15
-	swap	d0
+	MULUF.L ifi_rgb8_fader_radius*2,d0,d1 ; y' = yr*sin(w)
+	swap	d0			; /2^16
 	ADDF.W	ifi_rgb8_fader_center,d0
 	lea	pf1_rgb8_color_table+(if_rgb8_color_table_offset*LONGWORD_SIZE)(pc),a0 ; colors buffer
 	lea	ifi_rgb8_color_table+(if_rgb8_color_table_offset*LONGWORD_SIZE)(pc),a1 ; destination colors
 	move.w	d0,a5			; increase/decrease blue
 	swap	d0
-	clr.w	d0
+	clr.w	d0			; R80000
 	move.l	d0,a2			; increase/decrease red
-	lsr.l	#8,d0
+	lsr.l	#8,d0			; 00G800
 	move.l	d0,a4			; increase/decrease green
 	MOVEF.W if_rgb8_colors_number-1,d7
 	bsr	if_rgb8_fader_loop
@@ -998,16 +998,16 @@ image_fader_out_skip
 	MOVEF.W if_rgb8_colors_number*3,d6 ; RGB counter
 	lea	sine_table,a0	
 	move.l	(a0,d2.w*4),d0		; sin(w)
-	MULUF.L ifo_rgb8_fader_radius*2,d0,d1 ; y' = (yr*sin(w))/2^15
-	swap	d0
+	MULUF.L ifo_rgb8_fader_radius*2,d0,d1 ; y' = yr*sin(w)
+	swap	d0			; /2^16
 	ADDF.W	ifo_rgb8_fader_center,d0
 	lea	pf1_rgb8_color_table+(if_rgb8_color_table_offset*LONGWORD_SIZE)(pc),a0 ; colors buffer
 	lea	ifo_rgb8_color_table+(if_rgb8_color_table_offset*LONGWORD_SIZE)(pc),a1 ; destination colors
 	move.w	d0,a5			; increase/decrease blue
 	swap	d0
-	clr.w	d0
+	clr.w	d0			; R80000
 	move.l	d0,a2			; increase/decrease red
-	lsr.l	#8,d0
+	lsr.l	#8,d0			; 00G800
 	move.l	d0,a4			; increase/decrease green
 	MOVEF.W if_rgb8_colors_number-1,d7
 	bsr.s	if_rgb8_fader_loop
@@ -1030,12 +1030,12 @@ scroll_logo_left_in
 	tst.w	slli_active(a3)
 	bne	scroll_logo_left_in_quit
 	move.w	slli_x_angle(a3),d2
-	cmp.w	#sine_table_length/4,d2	; 90° ?
+	cmp.w	#sine_table_length/4,d2	; overflow ?
 	bgt.s	scroll_logo_left_in_quit
 	lea	sine_table,a0	
 	move.l	(a0,d2.w*4),d1		; sin(w)
-	MULUF.L sll_x_radius*2*4,d1,d0	; x' = xr*sin(w)/2^16
-	swap	d1
+	MULUF.L sll_x_radius*2*4,d1,d0	; x' = xr*sin(w)
+	swap	d1			; /2^16
 	add.w	#sll_x_center*4,d1
 	MOVEF.W lg_image_x_position*SHIRES_PIXEL_FACTOR,d0
 	sub.w	d1,d0			; x centering
@@ -1062,12 +1062,12 @@ scroll_logo_left_out
 	tst.w	sllo_active(a3)
 	bne	scroll_logo_left_out_quit
 	move.w	sllo_x_angle(a3),d2
-	cmp.w	#sine_table_length/2,d2 ; 180° ?
+	cmp.w	#sine_table_length/2,d2 ; overflow ?
 	bgt.s	scroll_logo_left_out_quit
 	lea	sine_table,a0	
 	move.l	(a0,d2.w*4),d1		; cos(w)
-	MULUF.L sll_x_radius*2*4,d1,d0	; x' = xr*cos(w)/2^16
-	swap	d1
+	MULUF.L sll_x_radius*2*4,d1,d0	; x' = xr*cos(w)
+	swap	d1			; /2^16
 	add.w	#sll_x_center*4,d1
 	MOVEF.W lg_image_x_position*SHIRES_PIXEL_FACTOR,d0
 	sub.w	d1,d0			; x centering

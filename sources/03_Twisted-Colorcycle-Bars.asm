@@ -606,7 +606,7 @@ twisted_colorcycle_bars
 	move.l	a7,save_a7(a3)	
 	move.w	tccb_y_radius_angle(a3),d4
 	move.w	d4,d0		
-	MOVEF.W sine_table_length-1,d7	; overflow 360°
+	MOVEF.W sine_table_length-1,d7	; overflow
 	addq.w	#tccb_y_radius_angle_speed,d0
 	move.w	tccb_y_angle(a3),d5
 	and.w	d7,d0			; remove oeverflow
@@ -627,19 +627,19 @@ twisted_colorcycle_bars
 	move.w	#cl1_display_width-1,d7	; low word: loop counter
 tccb_get_y_coordinates_loop1
 	move.l	a5,a1			; BBPLAM table
-	swap	d7		 	; low word: overflow
+	swap	d7		 	; overflow
 	moveq	#tccb_bars_number-1,d6
 tccb_get_y_coordinates_loop2
 	move.l	(a0,d4.w*4),d0		; sin(w)
-	MULUF.L tccb_y_radius*4,d0,d1	; yr' = (yr*sin(w))/2^15
-	swap	d0
-	muls.w	WORD_SIZE(a0,d5.w*4),d0	; y' = (yr'*sin(w))/2^15
-	swap	d0
+	MULUF.L tccb_y_radius*4,d0,d1	; yr' = yr*sin(w)
+	swap	d0			; /2^16
+	muls.w	WORD_SIZE(a0,d5.w*4),d0	; y' = yr'*sin(w)
+	swap	d0			; /2^16
 	add.w	a6,d0			; y' + y center
 	MULUF.W cl1_extension1_size/4,d0,d1 ; y offset in cl
 	lea	(a2,d0.w*4),a4
 	movem.l (a1)+,d0-d3		; fetch 16x BPLAM
-	move.b	d0,cl1_extension1_size*3(a4) ; BPLCON4 high
+	move.b	d0,cl1_extension1_size*3(a4) ; store BPLCON4 high
 	swap	d0
 	move.b	d0,cl1_extension1_size*1(a4)
 	lsr.l	#8,d0
@@ -705,7 +705,7 @@ tccb_get_y_coordinates_loop2
 	addq.w	#tccb_y_angle_step,d5	; next column
 	and.w	d7,d5			; remove overflow
 	move.w	d5,a7		
-	swap	d7		 	; low word: loop counter
+	swap	d7		 	; loop counter
 	addq.w	#LONGWORD_SIZE,a2	; next column
 	dbf	d7,tccb_get_y_coordinates_loop1
 	move.l	variables+save_a7(pc),a7

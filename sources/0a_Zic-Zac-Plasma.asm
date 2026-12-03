@@ -556,7 +556,7 @@ vert_shade_bars
 	bne	vert_shade_bars_quit
 	move.w	vsb_y_radius_angle(a3),d2
 	move.w	d2,d0		
-	MOVEF.W sine_table_length-1,d6	; overflow 360°
+	MOVEF.W sine_table_length-1,d6	; overflow
 	addq.w	#vsb_y_radius_angle_speed,d0
 	move.w	vsb_y_angle(a3),d3
 	and.w	d6,d0			; remove overflow
@@ -573,10 +573,10 @@ vert_shade_bars
 	moveq	#vsb_bars_number-1,d7
 vert_shade_bars_loop
 	move.w	WORD_SIZE(a0,d2.w*4),d0	; cos(w)
-	muls.w	d4,d0			; yr' = (yr*cos(w))/2*^15
-	swap	d0
-	muls.w	WORD_SIZE(a0,d3.w*4),d0	; y' = (yr'*sin(w))/2*^15
-	swap	d0
+	muls.w	d4,d0			; yr' = yr*cos(w)
+	swap	d0			; /2^16
+	muls.w	WORD_SIZE(a0,d3.w*4),d0	; y' = yr'*sin(w)
+	swap	d0			; /2^16
 	add.w	a2,d0			; y' + y center
 	addq.b	#1,(a1,d0.w*2)		; increase color number
 	addq.b	#2,WORD_SIZE*1(a1,d0.w*2)
@@ -613,9 +613,9 @@ zzp5_get_y_coordinates
 	move.w	d2,d0		
 	lea	sine_table_512,a0	
 	move.w	WORD_SIZE(a0,d2.w*4),d2	; sin(w)
-	asr.w	#8,d2			; yr' = (yr*sin(w))/2^15
+	asr.w	#8,d2			; yr' = yr*sin(w)
 	addq.w	#zzp5_y_radius_angle_speed,d0
-	MOVEF.W sine_table_length-1,d6	; overflow 360°
+	MOVEF.W sine_table_length-1,d6	; overflow
 	move.w	zzp5_y_angle(a3),d3	; 1st y angle
 	and.w	d6,d0			; remove overflow
 	move.w	d0,zzp5_y_radius_angle(a3) 
@@ -635,8 +635,8 @@ zzp5_get_y_coordinates
 	moveq	#cl2_display_width-1,d7 ; number of columns
 zzp5_get_y_coordinates_loop
 	move.w	d2,d0
-	muls.w	WORD_SIZE(a0,d3.w*4),d0	; y' = (yr'*sin(w))/2^15
-	swap	d0
+	muls.w	WORD_SIZE(a0,d3.w*4),d0	; y' = yr'*sin(w)
+	swap	d0			; /2^16
 	add.w	d1,d0			; y' + y center
 	WAITBLIT
 	move.l	a2,(a4)			; destination: cl
@@ -672,8 +672,8 @@ vert_border_fader_out
 	move.w	d0,vbf_fader_angle(a3) 
 	lea	sine_table_512,a0	
 	move.l	(a0,d1.w*4),d0		; sin(w)
-	MULUF.L vbfo_fader_radius*2,d0	; y' = (yr*sin(w))/2^15
-	swap	d0
+	MULUF.L vbfo_fader_radius*2,d0	; y' = yr*sin(w)
+	swap	d0			; /2^16
 	add.w	#vbfo_fader_center,d0
 	move.w	vbf_display_window_vstart(a3),d2
 	add.w	d0,d2			; new VSTART

@@ -959,24 +959,24 @@ image_fader_in
 	move.w	ifi_rgb8_fader_angle(a3),d2
 	move.w	d2,d0
 	ADDF.W	ifi_rgb8_fader_angle_speed,d0
-	cmp.w	#sine_table_length/2,d0 ; 180° ?
+	cmp.w	#sine_table_length/2,d0 ; overflow ?
 	ble.s	image_fader_in_skip
-	MOVEF.W sine_table_length/2,d0
+	MOVEF.W sine_table_length/2,d0	; reset angle
 image_fader_in_skip
 	move.w	d0,ifi_rgb8_fader_angle(a3) 
 	MOVEF.W if_rgb8_colors_number*3,d6 ; RGB counter
 	lea	sine_table(pc),a0	
 	move.l	(a0,d2.w*4),d0		; sin(w)
-	MULUF.L ifi_rgb8_fader_radius*2,d0 ; y' = (yr*sin(w))/2^15
-	swap	d0
+	MULUF.L ifi_rgb8_fader_radius*2,d0 ; y' = yr*sin(w)
+	swap	d0			; /2^16
 	ADDF.W	ifi_rgb8_fader_center,d0
 	lea	pf1_rgb8_color_table+(if_rgb8_color_table_offset*LONGWORD_SIZE)(pc),a0 ; colors buffer
 	lea	ifi_rgb8_color_table+(if_rgb8_color_table_offset*LONGWORD_SIZE)(pc),a1 ; destination colors
 	move.w	d0,a5			; increment/decrement blue
 	swap	d0
-	clr.w	d0
+	clr.w	d0			; R80000
 	move.l	d0,a2			; increment/decrement red
-	lsr.l	#8,d0
+	lsr.l	#8,d0			; 00G800
 	move.l	d0,a4			; increment/decrement green
 	MOVEF.W if_rgb8_colors_number-1,d7
 	bsr	if_rgb8_fader_loop
@@ -996,24 +996,24 @@ image_fader_out
 	move.w	ifo_rgb8_fader_angle(a3),d2
 	move.w	d2,d0
 	ADDF.W	ifo_rgb8_fader_angle_speed,d0
-	cmp.w	#sine_table_length/2,d0	; 180° ?
+	cmp.w	#sine_table_length/2,d0	; overflow ?
 	ble.s   image_fader_out_skip
-	MOVEF.W sine_table_length/2,d0
+	MOVEF.W sine_table_length/2,d0	; reset angle
 image_fader_out_skip
 	move.w	d0,ifo_rgb8_fader_angle(a3) 
 	MOVEF.W if_rgb8_colors_number*3,d6 ; RGB counter
 	lea	sine_table(pc),a0	
 	move.l	(a0,d2.w*4),d0		; sin(w)
-	MULUF.L ifo_rgb8_fader_radius*2,d0,d1 ; y' = (yr*sin(w))/2^15
-	swap	d0
+	MULUF.L ifo_rgb8_fader_radius*2,d0,d1 ; y' = yr*sin(w)
+	swap	d0			; /2^16
 	ADDF.W	ifo_rgb8_fader_center,d0
 	lea	pf1_rgb8_color_table+(if_rgb8_color_table_offset*LONGWORD_SIZE)(pc),a0 ; colors buffer
 	lea	ifo_rgb8_color_table+(if_rgb8_color_table_offset*LONGWORD_SIZE)(pc),a1 ; destination colors
 	move.w	d0,a5			; increment/decrement blue
 	swap	d0
-	clr.w	d0
+	clr.w	d0			; R80000
 	move.l	d0,a2			; increment/decrement red
-	lsr.l	#8,d0
+	lsr.l	#8,d0			; 00G800
 	move.l	d0,a4			; increment/decrement green
 	MOVEF.W if_rgb8_colors_number-1,d7
 	bsr.s	if_rgb8_fader_loop
@@ -1047,8 +1047,8 @@ image_pixel_fader_in_skip1
 	move.w	d0,ipfi_delay_angle(a3)
 	lea	sine_table(pc),a0 
 	move.l	(a0,d2.w*4),d0		; sin(w)
-	MULUF.L ipfi_delay_radius*2,d0,d1 ; delay' = (delay*sin(w))/2^16
-	swap	d0
+	MULUF.L ipfi_delay_radius*2,d0,d1 ; delay' = delay*sin(w)
+	swap	d0			; /2^16
 	addq.w	#ipfi_delay_center,d0
 	move.w	d0,ipfi_counter(a3)
 	moveq	#ipf_source_size,d3
@@ -1097,8 +1097,8 @@ image_pixel_fader_out_skip1
 	move.w	d0,ipfo_delay_angle(a3)
 	lea	sine_table(pc),a0	
 	move.l	(a0,d2.w*4),d0		; sin(w)
-	MULUF.L ipfo_delay_radius*2,d0,d1 ; delay' = (delay*sin(w))/2^16
-	swap	d0
+	MULUF.L ipfo_delay_radius*2,d0,d1 ; delay' = delay*sin(w)
+	swap	d0			; /2^16
 	ADDF.W	ipfo_delay_center,d0
 	move.w	d0,ipfo_counter(a3)
 	moveq	#ipf_source_size,d3

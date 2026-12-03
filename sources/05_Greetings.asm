@@ -928,7 +928,7 @@ bf_scale_bar_size
 	movem.l a4-a6,-(a7)
 	move.w	#(((bf_source_bar_y_size-bf_destination_bar_y_size)/2)+1)*4,a5
 	lea	bf_color_table_pointers(pc),a6
-	moveq	#bf_bars_planes_number-1,d7 ; 1st loop counter
+	moveq	#bf_bars_planes_number-1,d7
 bf_scale_bar_size_loop1
 	move.l	(a6),a4
 	addq.w	#LONGWORD_SIZE,a4	; destination: color table
@@ -946,10 +946,10 @@ bf_scale_bar_size_loop2
 	add.l	d0,a2			; add y offset in color table
 	bsr.s	bf_do_scale_bar_y_size
 	subq.w	#2,d5			; decrease bar height
-	addq.w	#LONGWORD_SIZE,a4	; skip 1line in color table
+	addq.w	#LONGWORD_SIZE,a4	; skip line in color table
 	dbf	d7,bf_scale_bar_size_loop2
 	addq.w	#LONGWORD_SIZE,a6	; next color table
-	swap	d7		 	; low word: 1st loop counter
+	swap	d7		 	; 1st loop counter
 	dbf	d7,bf_scale_bar_size_loop1
 	movem.l (a7)+,a4-a6
 	rts
@@ -1025,9 +1025,9 @@ cl1_init_copperlist_branch
 	COP_WAIT cl1_hstart,cl1_vstart
 	move.l	cl1_display(a3),d0 
 	ADDF.L	cl1_extension3_entry,d0 ; skip character blit
-	swap	d0
+	swap	d0			; high address
 	COP_MOVE d0,COP1LCH
-	swap	d0		
+	swap	d0			; low address
 	COP_MOVE d0,COP1LCL
 	COP_MOVEQ 0,COPJMP1
 	rts
@@ -1037,16 +1037,16 @@ cl1_init_copy_blit
 	COP_WAITBLIT
 	COP_MOVEQ BC0F_SRCA|BC0F_DEST|ANBNC|ANBC|ABNC|ABC,BLTCON0 ; minterm D = A
 	COP_MOVEQ 0,BLTCON1
-	COP_MOVEQ -1,BLTAFWM	; no mask
-	COP_MOVEQ -1,BLTALWM	; no mask
+	COP_MOVEQ -1,BLTAFWM		; no mask
+	COP_MOVEQ -1,BLTALWM		; no mask
 	COP_MOVEQ 0,BLTAPTH
 	COP_MOVEQ 0,BLTAPTL
 	move.l	extra_pf1(a3),a1
 	move.l	(a1),d0
 	ADDF.L	(ss_text_char_x_restart/8)+(ss_text_char_y_restart*extra_pf1_plane_width*extra_pf1_depth),d0
-	swap	d0
+	swap	d0			; high address
 	COP_MOVE d0,BLTDPTH
-	swap	d0		
+	swap	d0			; low adress
 	COP_MOVE d0,BLTDPTL
 	COP_MOVEQ ss_image_plane_width-ss_text_char_width,BLTAMOD
 	COP_MOVEQ extra_pf1_plane_width-ss_text_char_width,BLTDMOD
@@ -1066,13 +1066,13 @@ cl1_init_horiz_scroll_blit
 	COP_MOVEQ -1,BLTAFWM		; no mask
 	addq.l	#WORD_SIZE,d0		; 1st line, skip 16 pixel
 	COP_MOVEQ -1,BLTALWM
-	swap	d0
+	swap	d0			; high adress
 	COP_MOVE d0,BLTAPTH
-	swap	d0		
+	swap	d0			; low adress
 	COP_MOVE d0,BLTAPTL
-	swap	d1			; High
+	swap	d1			; high address
 	COP_MOVE d1,BLTDPTH
-	swap	d1		
+	swap	d1			; low address
 	COP_MOVE d1,BLTDPTL
 	COP_MOVEQ extra_pf1_plane_width-ss_horiz_scroll_window_width,BLTAMOD
 	COP_MOVEQ extra_pf1_plane_width-ss_horiz_scroll_window_width,BLTDMOD
@@ -1148,9 +1148,9 @@ cl2_init_sine_scroll_blits_loop1
 	COP_MOVEQ BC0F_SRCA|BC0F_DEST|ANBNC|ANBC|ABNC|ABC,BLTCON0 ; minterm D = A
 	MOVEF.W $ff>>(8-ss_text_columns_x_size),d1 ; mask
 	COP_MOVE d1,BLTALWM
-	swap	d2
+	swap	d2			; high address
 	COP_MOVE d2,BLTAPTH		; scrolltext
-	swap	d2
+	swap	d2			; low address
 	COP_MOVE d2,BLTAPTL
 	COP_MOVEQ 0,BLTDPTH
 	COP_MOVEQ 0,BLTDPTL
@@ -1170,11 +1170,11 @@ cl2_init_sine_scroll_blits_loop2
 		ENDC
 	ENDC
 	COP_MOVE d1,BLTALWM
-	swap	d3
+	swap	d3			; high adress
 	COP_MOVEQ 0,BLTBPTH
 	COP_MOVEQ 0,BLTBPTL
 	COP_MOVE d3,BLTAPTH		; scrolltext
-	swap	d3
+	swap	d3			; low address
 	COP_MOVE d3,BLTAPTL
 	COP_MOVEQ 0,BLTDPTH
 	COP_MOVEQ 0,BLTDPTL
@@ -1307,7 +1307,7 @@ ss_horiz_scrolltext
 	blt.s	ss_horiz_scrolltext_skip
 	bsr.s	ss_get_new_char_image
 	move.w	d0,cl1_extension2_entry+cl1_ext2_BLTAPTL+WORD_SIZE(a2) ; character image
-	swap	d0
+	swap	d0			; high address
 	move.w	d0,cl1_extension2_entry+cl1_ext2_BLTAPTH+WORD_SIZE(a2)
 	moveq	#0,d2			; reset x shift
 	MOVEF.L cl1_extension2_entry,d3	; jump in character blit
@@ -1315,7 +1315,7 @@ ss_horiz_scrolltext_skip
 	move.w	d2,ss_text_char_x_shift(a3) 
 	add.l	a2,d3
 	move.w	d3,cl1_extension1_entry+cl1_ext1_COP1LCL+WORD_SIZE(a2)
-	swap	d3
+	swap	d3			; high address
 	move.w	d3,cl1_extension1_entry+cl1_ext1_COP1LCH+WORD_SIZE(a2)
 ss_horiz_scrolltext_quit
 	rts
@@ -1330,7 +1330,7 @@ tb31612_cl2_clear_copperlist
 	move.l	cl2_construction2(a3),d0
 	ADDF.L	cl2_extension7_entry+cl2_ext7_WAIT+WORD_SIZE,d0
 	move.w	d0,cl2_ext6_BLTDPTL(a0)
-	swap	d0
+	swap	d0			; high address
 	move.w	d0,cl2_ext6_BLTDPTH(a0)
 	rts
 
@@ -1357,7 +1357,7 @@ ss_sine_scroll_loop1
 	add.l	a1,d0			; add destination1 address
 	subq.w	#ss_sine_char_width,a1	; next character in destination1
 	move.w	d0,cl2_ext2_BLTDPTL(a4) ; playfield write
-	swap	d0
+	swap	d0			; high address
 	add.l	d3,a4			; next blitter operation in cl
 	move.w	d0,cl2_ext2_BLTDPTH-(cl2_extension2_size+cl2_extension3_size)(a4) ; playfield write
 ; !	moveq	#(tb31612_columns_per_word-1)-1,d6
@@ -1370,7 +1370,7 @@ ss_sine_scroll_loop1
 	move.w	d0,cl2_ext4_BLTBPTL(a4) ; playfield read
 	subq.w	#ss_sine_char_width,a2	; next chatacter in destination2
 	move.w	d0,cl2_ext4_BLTDPTL(a4) ; playfield write
-	swap	d0
+	swap	d0			: high address
 	move.w	d0,cl2_ext4_BLTBPTH(a4) ; playfield read
 	add.l	d4,a4			; next blitter operation in cl
 	move.w	d0,cl2_ext4_BLTDPTH-cl2_extension4_size(a4) ; playfield write
@@ -1447,7 +1447,7 @@ set_center_bar_loop1
 	MOVEF.W (wcb_bar_height/40)-1,d6
 set_center_bar_loop2
 	movem.l (a1)+,d0-d3		; fetch 16x BPLAM values
-	move.b	d0,cl2_extension7_size*3(a4) ; BPLCON4 high
+	move.b	d0,cl2_extension7_size*3(a4) ; store BPLCON4 high
 	swap	d0
 	move.b	d0,cl2_extension7_size*1(a4)
 	lsr.l	#8,d0
@@ -1710,10 +1710,10 @@ we_get_y_coordinates
 	moveq	#cl2_display_width-1,d7	; number of columns
 we_get_y_coordinates_loop
 	move.l	(a0,d2.w*4),d0		; sin(w)
-	MULUF.L we_y_radius*4,d0,d1	; yr' = (yr*sin(w))/2^15
-	swap	d0
-	muls.w	WORD_SIZE(a0,d3.w*4),d0	; y' = (yr'*sin(w))/2^15
-	swap	d0
+	MULUF.L we_y_radius*4,d0,d1	; yr' = yr*sin(w)
+	swap	d0			; /2^16
+	muls.w	WORD_SIZE(a0,d3.w*4),d0	; y' = yr'*sin(w)
+	swap	d0			; /2^16
 	move.w	d0,(a1)+		; y position
 	addq.b	#we_y_radius_angle_step,d2
 	addq.b	#we_y_angle_step,d3
@@ -1730,7 +1730,7 @@ tb31612_restore_blit
 			move.l	cl2_construction2(a3),d0
 			ADDF.L	cl2_extension7_entry+cl2_ext7_WAIT+WORD_SIZE,d0
 			move.w	d0,cl2_ext8_BLTDPTL-cl2_ext8_BLTDPTH(a0)
-			swap	d0
+			swap	d0	; high adress
 			move.w	d0,(a0)	; BLTDPTH
 			rts
 		ENDC

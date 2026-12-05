@@ -343,7 +343,7 @@ init_main
 	bsr	pt_InitRegisters
 	bsr	pt_InitAudTempStrucs
 	bsr	pt_ExamineSongStruc
-	bsr	pt_InitFtuPeriodTableStarts
+	bsr	pt_InitFtuPeriodTablePointers
 	bsr	init_CIA_timers
 	bsr	init_colors
 	bsr	cl1_init_copperlist
@@ -546,9 +546,9 @@ pf1_rgb8_color_table
 
 	INCLUDE "music-tracker/pt-temp-channel-data-tables.i"
 
-	INCLUDE "music-tracker/pt-sample-index-table.i"
+	INCLUDE "music-tracker/pt-samples-pointer-table.i"
 
-	INCLUDE "music-tracker/pt-finetune-index-table.i"
+	INCLUDE "music-tracker/pt-finetune-pointer-table.i"
 
 
 ; Custom Memory

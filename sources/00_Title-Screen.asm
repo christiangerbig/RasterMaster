@@ -972,15 +972,9 @@ image_fader_in_skip
 	ADDF.W	ifi_rgb8_fader_center,d0
 	lea	pf1_rgb8_color_table+(if_rgb8_color_table_offset*LONGWORD_SIZE)(pc),a0 ; colors buffer
 	lea	ifi_rgb8_color_table+(if_rgb8_color_table_offset*LONGWORD_SIZE)(pc),a1 ; destination colors
-	move.w	d0,a5			; increment/decrement blue
-	swap	d0
-	clr.w	d0			; R80000
-	move.l	d0,a2			; increment/decrement red
-	lsr.l	#8,d0			; 00G800
-	move.l	d0,a4			; increment/decrement green
 	MOVEF.W if_rgb8_colors_number-1,d7
-	bsr	if_rgb8_fader_loop
-	move.w	d6,if_rgb8_colors_counter(a3) ; fading-in finished ?
+	bsr	if_rgb8_fader
+	move.w	d0,if_rgb8_colors_counter(a3) ; fader finished ?
 	bne.s	image_fader_in_quit
 	move.w	#FALSE,ifi_rgb8_active(a3)
 image_fader_in_quit
@@ -1009,15 +1003,9 @@ image_fader_out_skip
 	ADDF.W	ifo_rgb8_fader_center,d0
 	lea	pf1_rgb8_color_table+(if_rgb8_color_table_offset*LONGWORD_SIZE)(pc),a0 ; colors buffer
 	lea	ifo_rgb8_color_table+(if_rgb8_color_table_offset*LONGWORD_SIZE)(pc),a1 ; destination colors
-	move.w	d0,a5			; increment/decrement blue
-	swap	d0
-	clr.w	d0			; R80000
-	move.l	d0,a2			; increment/decrement red
-	lsr.l	#8,d0			; 00G800
-	move.l	d0,a4			; increment/decrement green
 	MOVEF.W if_rgb8_colors_number-1,d7
-	bsr.s	if_rgb8_fader_loop
-	move.w	d6,if_rgb8_colors_counter(a3) ; fading-out finished ?
+	bsr.s	if_rgb8_fader
+	move.w	d0,if_rgb8_colors_counter(a3) ; fader finished ?
 	bne.s	image_fader_out_quit
 	move.w	#FALSE,ifo_rgb8_active(a3)
 image_fader_out_quit

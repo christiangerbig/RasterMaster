@@ -582,9 +582,9 @@ colorcycle_loop2
 	move.l	(a0),d0			; RGB8
 	move.l	d0,d2		
 	RGB8_TO_RGB4_HIGH d0,d1,d4
-	move.w	d0,(a2)			; color high
+	move.w	d0,(a2)			; colour high
 	RGB8_TO_RGB4_LOW d2,d1,d4
-	move.w	d2,cl1_COLOR01_low1-cl1_COLOR01_high1(a2) ; color low
+	move.w	d2,cl1_COLOR01_low1-cl1_COLOR01_high1(a2) ; colour low
 	add.l	a4,a0			; next line in coor table
 	addq.w	#LONGWORD_SIZE,a2	; next color register
 	addq.b	#1<<3,d5		; increment color register counter

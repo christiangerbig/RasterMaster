@@ -645,7 +645,7 @@ ss_active			RS.W 1
 	RS_ALIGN_LONGWORD
 ss_image			RS.L 1
 ss_text_table_start		RS.W 1
-ss_text_char_x_shift		RS.W 1
+ss_text_char_softscroll		RS.W 1
 ss_char_toggle_image		RS.W 1
 
 ; Twisted-Bars3.16.1.2
@@ -705,7 +705,7 @@ init_main_variables
 	move.l	a0,ss_image(a3)
 	moveq	#0,d0
 	move.w	d0,ss_text_table_start(a3)
-	move.w	d0,ss_text_char_x_shift(a3)
+	move.w	d0,ss_text_char_softscroll(a3)
 	move.w	d0,ss_char_toggle_image(a3)
 
 ; Twisted-Bars3.16.1.2
@@ -1299,7 +1299,7 @@ beam_routines_quit
 ss_horiz_scrolltext
 	tst.w	ss_active(a3)
 	bne.s	ss_horiz_scrolltext_quit
-	move.w	ss_text_char_x_shift(a3),d2
+	move.w	ss_text_char_softscroll(a3),d2
 	MOVEF.L cl1_extension3_entry,d3	; jump in vertical scroll blit
 	move.l	cl1_display(a3),a2 
 	addq.w	#ss_horiz_scroll_speed,d2
@@ -1312,7 +1312,7 @@ ss_horiz_scrolltext
 	moveq	#0,d2			; reset x shift
 	MOVEF.L cl1_extension2_entry,d3	; jump in character blit
 ss_horiz_scrolltext_skip
-	move.w	d2,ss_text_char_x_shift(a3) 
+	move.w	d2,ss_text_char_softscroll(a3) 
 	add.l	a2,d3
 	move.w	d3,cl1_extension1_entry+cl1_ext1_COP1LCL+WORD_SIZE(a2)
 	swap	d3			; high address
@@ -1674,12 +1674,12 @@ bf_copy_buffer_loop
 		move.w	a2,cl2_ext7_BPLCON3_colormap_high-cl2_ext7_COLOR00_high(a1) ; restore CMOVE
 	ENDC
 	RGB8_TO_RGB4_HIGH d0,d1,d3
-	move.w	d0,(a1)			; color high
+	move.w	d0,(a1)			; colour high
 	RGB8_TO_RGB4_LOW d2,d1,d3
 	IFEQ tb31612_quick_clear_enabled
-		move.w	d2,cl2_ext7_COLOR31_low-cl2_ext7_COLOR31_high(a1) ; color low
+		move.w	d2,cl2_ext7_COLOR31_low-cl2_ext7_COLOR31_high(a1) ; colour low
 	ELSE
-		move.w	d2,cl2_ext7_COLOR00_low-cl2_ext7_COLOR00_high(a1) ; color low
+		move.w	d2,cl2_ext7_COLOR00_low-cl2_ext7_COLOR00_high(a1) ; colour low
 	ENDC
 	add.l	a5,a1			; next line
 	IFEQ tb31612_quick_clear_enabled

@@ -148,7 +148,7 @@ bplcon4_bits			EQU 0
 diwhigh_bits			EQU (((display_window_hstop&$100)>>8)*DIWHIGHF_HSTOP8)|(((display_window_vstop&$700)>>8)*DIWHIGHF_VSTOP8)|(((display_window_hstart&$100)>>8)*DIWHIGHF_HSTART8)|((display_window_vstart&$700)>>8)|DIWHIGHF_HSTART1|DIWHIGHF_HSTOP1
 
 cl2_display_x_size		EQU 320
-cl2_display_width		EQU cl2_display_x_size/8
+cl2_chunky_columns_number	EQU cl2_display_x_size/8
 cl2_display_y_size		EQU visible_lines_number
 cl2_hstart1			EQU display_window_hstart-(1*CMOVE_SLOT_PERIOD)-4
 cl2_vstart1			EQU MINROW
@@ -347,12 +347,12 @@ save_a7				RS.L 1
 
 ; Blind-Colorcycle5.2.1
 bcc5212_active			RS.W 1
-bcc5212_bplam_table_start	RS.W 1
+bcc5212_table_start		RS.W 1
 bcc5212_speed_angle		RS.W 1
 
 ; Blind-Colorcycle
 bcc523_active			RS.W 1
-bcc523_bplam_table_start	RS.W 1
+bcc523_table_start		RS.W 1
 bcc523_step2_angle		RS.W 1
 
 ; Blind-Fader
@@ -391,12 +391,12 @@ init_main_variables
 	moveq	#FALSE,d1
 	move.w	d1,bcc5212_active(a3)
 	moveq	#TRUE,d0
-	move.w	d0,bcc5212_bplam_table_start(a3)
+	move.w	d0,bcc5212_table_start(a3)
 	move.w	d0,bcc5212_speed_angle(a3) ; 0°
 
 ; Blind-Colorcycle4.2.3
 	move.w	d1,bcc523_active(a3)
-	move.w	d0,bcc523_bplam_table_start(a3)
+	move.w	d0,bcc523_table_start(a3)
 	move.w	#sine_table_length/4,bcc523_step2_angle(a3) ; 90°
 
 ; Blind-Fader
@@ -426,7 +426,7 @@ init_main
 	CNOP 0,4
 init_colors
 	CPU_SELECT_COLOR_HIGH_BANK 0
-	CPU_LOAD_COLORMAP_HIGH COLOR00,32,pf1_rgb8_color_table
+	CPU_LOAD_COLORMAP_HIGH COLOR00,32,pf1_color_table
 	CPU_SELECT_COLOR_HIGH_BANK 1
 	CPU_LOAD_COLORMAP_HIGH COLOR00,32
 	CPU_SELECT_COLOR_HIGH_BANK 2
@@ -437,7 +437,7 @@ init_colors
 	CPU_LOAD_COLORMAP_HIGH COLOR00,1
 
 	CPU_SELECT_COLOR_LOW_BANK 0
-	CPU_LOAD_COLORMAP_LOW COLOR00,32,pf1_rgb8_color_table
+	CPU_LOAD_COLORMAP_LOW COLOR00,32,pf1_color_table
 	CPU_SELECT_COLOR_LOW_BANK 1
 	CPU_LOAD_COLORMAP_LOW COLOR00,32
 	CPU_SELECT_COLOR_LOW_BANK 2
@@ -522,6 +522,7 @@ beam_routines_quit
 	SET_COPPERLIST cl2
 
 
+; Blind-Colorcycle
 	CNOP 0,4
 blind_colorcycle5212
 	move.l	a4,-(a7)
@@ -535,22 +536,22 @@ blind_colorcycle5212
 	move.l	(a0,d1.w*4),d3		; cos(w)
 	MULUF.L bcc5212_speed_radius*2,d3 ; r' = r*cos(w)
 	swap	d3			; /2^16
-	move.w	bcc5212_bplam_table_start(a3),d4
+	move.w	bcc5212_table_start(a3),d4
 	move.w	d4,d0		
 	add.b	d3,d0			; increase table start
-	move.w	d0,bcc5212_bplam_table_start(a3) 
+	move.w	d0,bcc5212_table_start(a3) 
 	move.l	extra_memory(a3),a0	; BPLAM table
 	move.l	cl2_construction2(a3),a2 
 	ADDF.W	cl2_extension1_entry+cl2_ext1_BPLCON4_1+WORD_SIZE,a2
 	move.w	#cl2_extension1_size,a4
-	moveq	#cl2_display_width-1,d7 ; number of columns
+	MOVEF.W	cl2_chunky_columns_number-1,d7
 blind_colorcycle5212_loop1
 	move.w	d4,d2			; table start
 	move.l	a2,a1		
-	moveq	#bcc5212_lamellas_number-1,d6
+	MOVEF.W	bcc5212_lamellas_number-1,d6
 blind_colorcycle5212_loop2
 	move.w	d2,d1			; table start
-	moveq	#bcc5212_lamella_height-1,d5
+	MOVEF.W	bcc5212_lamella_height-1,d5
 blind_colorcycle5212_loop3
 	move.b	(a0,d1.w),(a1)		; BPLCON4 high
 	addq.b	#bcc5212_step1,d1	; next entry
@@ -564,7 +565,6 @@ blind_colorcycle5212_loop3
 blind_colorcycle5212_quit
 	move.l	(a7)+,a4
 	rts
-
 
 	CNOP 0,4
 blind_colorcycle523
@@ -580,22 +580,22 @@ blind_colorcycle523
 	MULUF.L bcc523_step2_radius*2,d3,d1 ; r' = r*cos(w)
 	swap	d3			; /2^16
 	ADDF.W	bcc523_step2_center,d3
-	move.w	bcc523_bplam_table_start(a3),d4
+	move.w	bcc523_table_start(a3),d4
 	move.w	d4,d0		
 	addq.b	#bcc523_speed,d0	; increase table start
-	move.w	d0,bcc523_bplam_table_start(a3) 
+	move.w	d0,bcc523_table_start(a3) 
 	move.l	extra_memory(a3),a0	; BPLAM table
 	move.l	cl2_construction2(a3),a2 
 	ADDF.W	cl2_extension1_entry+cl2_ext1_BPLCON4_1+WORD_SIZE,a2
 	move.w	#cl2_extension1_size,a4
-	moveq	#cl2_display_width-1,d7 ; number of columns
+	MOVEF.W	cl2_chunky_columns_number-1,d7
 blind_colorcycle523_loop1
 	move.w	d4,d2			; table start
 	move.l	a2,a1		
-	moveq	#bcc523_lamellas_number-1,d6
+	MOVEF.W	bcc523_lamellas_number-1,d6
 blind_colorcycle523_loop2
 	move.w	d2,d1			; table start
-	moveq	#bcc523_lamella_height-1,d5
+	MOVEF.W	bcc523_lamella_height-1,d5
 blind_colorcycle523_loop3
 	move.b	(a0,d1.w),(a1)		; BPLCON4 high
 	addq.b	#bcc523_step1,d1	; next entry
@@ -611,6 +611,7 @@ blind_colorcycle523_quit
 	rts
 
 
+; Blind-Fader
 	CNOP 0,4
 blind_fader_in
 	move.l	a4,-(a7)
@@ -618,8 +619,8 @@ blind_fader_in
 	bne.s	blind_fader_in_quit
 	move.w	bf_registers_table_start(a3),d2
 	move.w	d2,d0
-	addq.w	#bf_speed,d0		; increase table start
-	cmp.w	#bf_registers_table_length/2,d0 ; end of table ?
+	addq.w	#bf_speed,d0
+	cmp.w	#bf_registers_table_length/2,d0 ; overflow ?
 	ble.s	blind_fader_in_skip1
 	move.w	#FALSE,bfi_active(a3)
 blind_fader_in_skip1
@@ -637,30 +638,30 @@ blind_fader_in_skip1
 	ENDC
 	move.l	cl2_display(a3),a4
 	ADDF.W	cl2_extension1_entry+cl2_ext1_BPL1DAT,a4
-	moveq	#bf_lamellas_number-1,d7
+	MOVEF.W	bf_lamellas_number-1,d7
 blind_fader_in_loop1
 	move.w	d2,d1			; table start
-	moveq	#bf_lamella_height-1,d6
+	MOVEF.W	bf_lamella_height-1,d6
 blind_fader_in_loop2
-	move.w	(a0,d1.w*2),d0		; register address
+	move.w	(a0,d1.w*2),d0		; register address (NOOP or BPL1DAT)
 	IFNE cl2_size1
-		move.w	d0,(a1)
+		move.w	d0,(a1)		; register address
 		add.l	d4,a1		; next line
 	ENDC
 	IFNE cl2_size2
-		move.w	d0,(a2)
+		move.w	d0,(a2)		; register address
 		add.l	d4,a2		; next line
 	ENDC
 	move.w	d0,(a4)
 	addq.w	#bf_step1,d1		; next entry
 	add.l	d4,a4			; next line
-	cmp.w	d3,d1			; end of table ?
+	cmp.w	d3,d1			; overflow ?
 	blt.s	blind_fader_in_skip2
 	sub.w	d3,d1			; reset table start
 blind_fader_in_skip2
 	dbf	d6,blind_fader_in_loop2
 	addq.w	#bf_step2,d2		; increase table start
-	cmp.w	d3,d2			; end of table ?
+	cmp.w	d3,d2			; overflow ?
 	blt.s	blind_fader_in_skip3
 	sub.w	d3,d2			; reset table start
 blind_fader_in_skip3
@@ -669,7 +670,6 @@ blind_fader_in_quit
 	move.l	(a7)+,a4
 	rts
 
-
 	CNOP 0,4
 blind_fader_out
 	move.l	a4,-(a7)
@@ -677,7 +677,7 @@ blind_fader_out
 	bne.s	blind_fader_out_quit
 	move.w	bf_registers_table_start(a3),d2
 	move.w	d2,d0
-	subq.w	#bf_speed,d0		; decrease table start
+	subq.w	#bf_speed,d0
 	bpl.s	blind_fader_out_skip1
 	move.w	#FALSE,bfo_active(a3)
 	bra.s	blind_fader_out_skip2
@@ -698,30 +698,30 @@ blind_fader_out_skip2
 	ENDC
 	move.l	cl2_display(a3),a4
 	ADDF.W	cl2_extension1_entry+cl2_ext1_BPL1DAT,a4
-	moveq	#bf_lamellas_number-1,d7
+	MOVEF.W	bf_lamellas_number-1,d7
 blind_fader_out_loop1
 	move.w	d2,d1			; table start
-	moveq	#bf_lamella_height-1,d6
+	MOVEF.W	bf_lamella_height-1,d6
 blind_fader_out_loop2
-	move.w	(a0,d1.w*2),d0		; register address
+	move.w	(a0,d1.w*2),d0		; register address (NOOP or BPL1DAT)
 	IFNE cl2_size1
-		move.w	d0,(a1)
+		move.w	d0,(a1)		; register address
 		add.l	d4,a1		; next line
 	ENDC
 	IFNE cl2_size2
-		move.w	d0,(a2)
+		move.w	d0,(a2)		; register address
 		add.l	d4,a2		; next line
 	ENDC
-	move.w	d0,(a4)
+	move.w	d0,(a4)			; register address
 	addq.w	#bf_step1,d1		; next entry
 	add.l	d4,a4			; next line
-	cmp.w	d3,d1			; end of table ?
+	cmp.w	d3,d1			; overflow ?
 	blt.s	blind_fader_out_skip3
 	sub.w	d3,d1			; reset table start
 blind_fader_out_skip3
 	dbf	d6,blind_fader_out_loop2
 	addq.w	#bf_step2,d2		; increase table start
-	cmp.w	d3,d2			; end of table ?
+	cmp.w	d3,d2			; overflow ?
 	blt.s	blind_fader_out_skip4
 	sub.w	d3,d2			; reset table start
 blind_fader_out_skip4
@@ -731,6 +731,7 @@ blind_fader_out_quit
 	rts
 
 
+; Effects-Handler
 	CNOP 0,4
 effects_handler
 	moveq	#INTF_SOFTINT,d1
@@ -783,7 +784,6 @@ eh_stop_all
 
 	INCLUDE "int-autovectors-handlers.i"
 
-
 	CNOP 0,4
 nmi_interrupt_server
 	rts
@@ -796,7 +796,7 @@ nmi_interrupt_server
 
 
 	CNOP 0,4
-pf1_rgb8_color_table
+pf1_color_table
 	INCLUDE "RasterMaster:colorpalettes/09_bcc5212_Colorgradient.ct"
 
 ; Blind-Fader

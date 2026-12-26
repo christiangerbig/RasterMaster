@@ -156,7 +156,7 @@ bplcon4_bits			EQU 0
 diwhigh_bits			EQU (((display_window_hstop&$100)>>8)*DIWHIGHF_HSTOP8)|(((display_window_vstop&$700)>>8)*DIWHIGHF_VSTOP8)|(((display_window_hstart&$100)>>8)*DIWHIGHF_HSTART8)|((display_window_vstart&$700)>>8)
 
 cl2_display_x_size		EQU 352
-cl2_display_width		EQU cl2_display_x_size/8
+cl2_chunky_columns_number	EQU cl2_display_x_size/8
 cl2_display_y_size		EQU visible_lines_number
 cl2_hstart1			EQU display_window_hstart-(1*CMOVE_SLOT_PERIOD)-4
 cl2_vstart1			EQU MINROW
@@ -165,7 +165,7 @@ cl2_vstart2			EQU beam_position&CL_Y_WRAPPING
 
 sine_table_length		EQU 256
 
-; Twisted-Sine-Bars3.1.5
+; Twisted-Sine-Bars
 tb315_bars_number		EQU 4
 tb315_bar_height		EQU 48
 tb315_y_radius			EQU (cl2_display_y_size-80-tb315_bar_height)/2
@@ -185,7 +185,7 @@ we_y_angle_step			EQU 2
 
 ; Clear-Blit
 tb_clear_blit_x_size		EQU 16
-tb_clear_blit_y_size		EQU cl2_display_y_size*(cl2_display_width+2)
+tb_clear_blit_y_size		EQU cl2_display_y_size*(cl2_chunky_columns_number+2)
 tb_bplcon4_bits			EQU bplcon4_bits
 
 ; Restore-Blit
@@ -356,9 +356,9 @@ spr7_y_size2			EQU 0
 
 save_a7				RS.L 1
 
-; Twisted-Bars3.1.5
+; Twisted-Bars
 tb315_y_angle			RS.W 1
-tb315_y_angle_speed_angle RS.W 1
+tb315_y_angle_speed_angle	RS.W 1
 
 ; Wave-Effect
 we_y_radius_angle		RS.W 1
@@ -394,7 +394,7 @@ start_02_twisted_bars
 	CNOP 0,4
 init_main_variables
 
-; Twisted-Bars3.1.5
+; Twisted-Bars
 	moveq	#TRUE,d0
 	move.w	d0,tb315_y_angle(a3)
 	moveq	#FALSE,d1
@@ -431,7 +431,7 @@ init_main
 	CNOP 0,4
 init_colors
 	CPU_SELECT_COLOR_HIGH_BANK 0
-	CPU_LOAD_COLORMAP_HIGH COLOR00,32,pf1_rgb8_color_table
+	CPU_LOAD_COLORMAP_HIGH COLOR00,32,pf1_color_table
 	CPU_SELECT_COLOR_HIGH_BANK 1
 	CPU_LOAD_COLORMAP_HIGH COLOR00,32
 	CPU_SELECT_COLOR_HIGH_BANK 2
@@ -446,7 +446,7 @@ init_colors
 	CPU_LOAD_COLORMAP_HIGH COLOR00,1
 
 	CPU_SELECT_COLOR_LOW_BANK 0
-	CPU_LOAD_COLORMAP_LOW COLOR00,32,pf1_rgb8_color_table
+	CPU_LOAD_COLORMAP_LOW COLOR00,32,pf1_color_table
 	CPU_SELECT_COLOR_LOW_BANK 1
 	CPU_LOAD_COLORMAP_LOW COLOR00,32
 	CPU_SELECT_COLOR_LOW_BANK 2
@@ -462,9 +462,9 @@ init_colors
 
 	IFEQ tb_quick_clear_enabled
 		CPU_SELECT_COLOR_HIGH_BANK 7,bplcon3_bits3
-		CPU_LOAD_COLORMAP_HIGH COLOR31,1,pf1_rgb8_color_table
+		CPU_LOAD_COLORMAP_HIGH COLOR31,1,pf1_color_table
 		CPU_SELECT_COLOR_LOW_BANK 7,bplcon3_bits4
-		CPU_LOAD_COLORMAP_LOW COLOR31,1,pf1_rgb8_color_table
+		CPU_LOAD_COLORMAP_LOW COLOR31,1,pf1_color_table
 	ENDC
 	rts
 
@@ -548,10 +548,9 @@ beam_routines_quit
 	SET_COPPERLIST cl2
 
 
+; Twisted-Bars
 	CLEAR_BPLCON4_CHUNKY tb,cl2,construction1,extension1,quick_clear_enabled
 
-
-; Twisted-Bars3.1.5
 	CNOP 0,4
 tb315_get_yz_coordinates
 	move.w	tb315_y_angle_speed_angle(a3),d1
@@ -562,21 +561,21 @@ tb315_get_yz_coordinates
 	move.l	(a0,d1.w*4),d1		; sin(w)
 	MULUF.L tb315_y_angle_speed*2,d1,d0 ; y' = yr*sin(w)
 	swap	d1			; /2^16
-	move.w	tb315_y_angle(a3),d2	; 1st y angle
+	move.w	tb315_y_angle(a3),d2
 	move.w	d2,d0		
 	add.b	d1,d0			; next y angle
 	move.w	d0,tb315_y_angle(a3)	
-	moveq	#tb315_y_distance,d3
+	MOVEF.W	tb315_y_distance,d3
 	lea	tb315_yz_coordinates(pc),a1
 	move.w	#tb315_y_center,a2
-	moveq	#cl2_display_width-1,d7
+	MOVEF.W	cl2_chunky_columns_number-1,d7
 tb315_get_yz_coordinates_loop1
-	moveq	#tb315_bars_number-1,d6
+	MOVEF.W	tb315_bars_number-1,d6
 tb315_get_yz_coordinates_loop2
 	move.l	(a0,d2.w*4),d0		; sin(w)
 	moveq	#-(sine_table_length/4),d1 ; - 90°
 	add.w	d2,d1			; y angle - 90°
-	ext.w	d1
+	ext.w	d1			: clear high byte
 	move.w	d1,(a1)+		; z vector
 	MULUF.L tb315_y_radius*2,d0	; y' = yr*sin(w)
 	swap	d0			; /2^16
@@ -589,13 +588,79 @@ tb315_get_yz_coordinates_loop2
 	dbf	d7,tb315_get_yz_coordinates_loop1
 	rts
 
+	CNOP 0,4
+tb315_set_background_bars
+	movem.l a3-a6,-(a7)
+	MOVEF.W	tb315_bar_height,d4
+	lea	tb315_yz_coordinates(pc),a0
+	move.l	cl2_construction2(a3),a2 
+	ADDF.W	cl2_extension1_entry+cl2_ext1_BPLCON4_1+WORD_SIZE,a2
+	move.l	extra_memory(a3),a5	; BPLAM table
+	lea	we_y_coordinates(pc),a6
+	MOVEF.W	cl2_chunky_columns_number-1,d7
+tb315_set_background_bars_loop1
+	move.w	(a6)+,d0		; 2nd y offset
+	move.l	a5,a1			; BPLAM table
+	lea	(a2,d0.w*4),a3		; add cl address
+	MOVEF.W	tb315_bars_number-1,d6
+tb315_set_background_bars_loop2
+	move.l	(a0)+,d0	 	; low word: y offset, high word: z vector
+	bpl.s	tb315_set_background_bars_skip1
+	add.l	d4,a1			; skip BPLAM values
+	bra	tb315_set_background_bars_skip2
+	CNOP 0,4
+tb315_set_background_bars_skip1
+	lea	(a3,d0.w*4),a4		; add y offset
+	COPY_TWISTED_BAR.B tb315,cl2,extension1,bar_height
+tb315_set_background_bars_skip2
+	dbf	d6,tb315_set_background_bars_loop2
+	addq.w	#LONGWORD_SIZE,a2	; next column
+	dbf	d7,tb315_set_background_bars_loop1
+	movem.l (a7)+,a3-a6
+	rts
+
+	CNOP 0,4
+tb315_set_foreground_bars
+	movem.l a3-a6,-(a7)
+	MOVEF.W	tb315_bar_height,d4
+	lea	tb315_yz_coordinates(pc),a0
+	move.l	cl2_construction2(a3),a2 
+	ADDF.W	cl2_extension1_entry+cl2_ext1_BPLCON4_1+WORD_SIZE,a2
+	move.l	extra_memory(a3),a5	; BPLAM table
+	lea	we_y_coordinates(pc),a6
+	MOVEF.W	cl2_chunky_columns_number-1,d7
+tb315_set_foreround_bars_loop1
+	move.w	(a6)+,d0		; 2nd y offset
+	move.l	a5,a1			; BPLAM table
+	lea	(a2,d0.w*4),a3		; add 2nd y offset
+	MOVEF.W	tb315_bars_number-1,d6
+tb315_set_foreround_bars_loop2
+	move.l	(a0)+,d0	 	; low word: y offset, high word: z vector
+	bmi.s	tb315_set_foreround_bars_skip1
+	add.l	d4,a1			; skip BPLAM values
+	bra	tb315_set_foreround_bars_skip2
+	CNOP 0,4
+tb315_set_foreround_bars_skip1
+	lea	(a3,d0.w*4),a4		; add cl addresss
+	COPY_TWISTED_BAR.B tb315,cl2,extension1,bar_height
+tb315_set_foreround_bars_skip2
+	dbf	d6,tb315_set_foreround_bars_loop2
+	addq.w	#4,a2			; next column
+	dbf	d7,tb315_set_foreround_bars_loop1
+	movem.l (a7)+,a3-a6
+	rts
+
+	IFNE tb_quick_clear_enabled
+		RESTORE_BPLCON4_CHUNKY tb,cl2,construction2,extension1,32
+	ENDC
+
 
 ; Wave-Effect
 	CNOP 0,4
 we_get_y_coordinates
-	move.w	we_y_radius_angle(a3),d2 ; 1st y radius angle
+	move.w	we_y_radius_angle(a3),d2
 	move.w	d2,d0		
-	move.w	we_y_angle(a3),d3	; 1st y angle
+	move.w	we_y_angle(a3),d3
 	addq.b	#we_y_radius_angle_speed,d0
 	move.w	d0,we_y_radius_angle(a3) 
 	move.w	d3,d0
@@ -604,7 +669,7 @@ we_get_y_coordinates
 	lea	sine_table,a0
 	lea	we_y_coordinates(pc),a1
 	move.w	#we_y_center,a2
-	moveq	#cl2_display_width-1,d7 ; number of columns
+	MOVEF.W	cl2_chunky_columns_number-1,d7
 we_get_y_coordinates_loop
 	move.l	(a0,d2.w*4),d0	;sin(w)
 	MULUF.L we_y_radius*2,d0,d1	; yr' = yr*sin(w)
@@ -620,75 +685,7 @@ we_get_y_coordinates_loop
 	rts
 
 
-	CNOP 0,4
-tb315_set_background_bars
-	movem.l a3-a6,-(a7)
-	moveq	#tb315_bar_height,d4
-	lea	tb315_yz_coordinates(pc),a0
-	move.l	cl2_construction2(a3),a2 
-	ADDF.W	cl2_extension1_entry+cl2_ext1_BPLCON4_1+WORD_SIZE,a2
-	move.l	extra_memory(a3),a5	; BPLAM table
-	lea	we_y_coordinates(pc),a6
-	moveq	#cl2_display_width-1,d7	; number of columns
-tb315_set_background_bars_loop1
-	move.w	(a6)+,d0		; 2nd y offset
-	move.l	a5,a1			; BPLAM table
-	lea	(a2,d0.w*4),a3		; add 2nd y offset
-	moveq	#tb315_bars_number-1,d6
-tb315_set_background_bars_loop2
-	move.l	(a0)+,d0	 	; low word: y, high word: z vector
-	bpl.s	tb315_set_background_bars_skip1
-	add.l	d4,a1			; skip BPLAM values
-	bra	tb315_set_background_bars_skip2
-	CNOP 0,4
-tb315_set_background_bars_skip1
-	lea	(a3,d0.w*4),a4		; add 1st y offset
-	COPY_TWISTED_BAR.B tb315,cl2,extension1,bar_height
-tb315_set_background_bars_skip2
-	dbf	d6,tb315_set_background_bars_loop2
-	addq.w	#LONGWORD_SIZE,a2	; next column
-	dbf	d7,tb315_set_background_bars_loop1
-	movem.l (a7)+,a3-a6
-	rts
-
-
-	CNOP 0,4
-tb315_set_foreground_bars
-	movem.l a3-a6,-(a7)
-	moveq	#tb315_bar_height,d4
-	lea	tb315_yz_coordinates(pc),a0
-	move.l	cl2_construction2(a3),a2 
-	ADDF.W	cl2_extension1_entry+cl2_ext1_BPLCON4_1+WORD_SIZE,a2
-	move.l	extra_memory(a3),a5	; BPLAM table
-	lea	we_y_coordinates(pc),a6
-	moveq	#cl2_display_width-1,d7	; number of columns
-tb315_set_foreround_bars_loop1
-	move.w	(a6)+,d0		; 2nd y offset
-	move.l	a5,a1			; BPLAM table
-	lea	(a2,d0.w*4),a3		; add 2nd y offset
-	moveq	#tb315_bars_number-1,d6
-tb315_set_foreround_bars_loop2
-	move.l	(a0)+,d0	 	; low word: y, high word: z vector
-	bmi.s	tb315_set_foreround_bars_skip1
-	add.l	d4,a1			; skip BPLAM values
-	bra	tb315_set_foreround_bars_skip2
-	CNOP 0,4
-tb315_set_foreround_bars_skip1
-	lea	(a3,d0.w*4),a4		; add 1st y offset
-	COPY_TWISTED_BAR.B tb315,cl2,extension1,bar_height
-tb315_set_foreround_bars_skip2
-	dbf	d6,tb315_set_foreround_bars_loop2
-	addq.w	#4,a2			; next column
-	dbf	d7,tb315_set_foreround_bars_loop1
-	movem.l (a7)+,a3-a6
-	rts
-
-
-	IFNE tb_quick_clear_enabled
-		RESTORE_BPLCON4_CHUNKY tb,cl2,construction2,extension1,32
-	ENDC
-
-
+; Blind-Fader
 	CNOP 0,4
 blind_fader_in
 	move.l	a4,-(a7)
@@ -697,7 +694,7 @@ blind_fader_in
 	move.w	bf_registers_table_start(a3),d2
 	move.w	d2,d0
 	addq.w	#bf_speed,d0		; increase table start
-	cmp.w	#bf_registers_table_length/2,d0 ; end of table ?
+	cmp.w	#bf_registers_table_length/2,d0 ; overflow ?
 	ble.s	blind_fader_in_skip1
 	move.w	#FALSE,bfi_active(a3)
 blind_fader_in_skip1
@@ -715,30 +712,30 @@ blind_fader_in_skip1
 	ENDC
 	move.l	cl2_display(a3),a4
 	ADDF.W	cl2_extension1_entry+cl2_ext1_BPL1DAT,a4
-	moveq	#bf_lamellas_number-1,d7
+	MOVEF.W	bf_lamellas_number-1,d7
 blind_fader_in_loop1
 	move.w	d2,d1			; table start
-	moveq	#bf_lamella_height-1,d6
+	MOVEF.W	bf_lamella_height-1,d6
 blind_fader_in_loop2
-	move.w	(a0,d1.w*2),d0		; register address
+	move.w	(a0,d1.w*2),d0		; register address (NOOP or BPL1DAT)
 	IFNE cl2_size1
-		move.w	d0,(a1)
+		move.w	d0,(a1)		; register address
 		add.l	d4,a1		; next line
 	ENDC
 	IFNE cl2_size2
-		move.w	d0,(a2)
+		move.w	d0,(a2)		; register address
 		add.l	d4,a2		; next line
 	ENDC
-	move.w	d0,(a4)
+	move.w	d0,(a4)			; register address
 	addq.w	#bf_step1,d1		; next entry
 	add.l	d4,a4			; next line
-	cmp.w	d3,d1			; end of table ?
+	cmp.w	d3,d1			; overflow ?
 	blt.s	blind_fader_in_skip2
 	sub.w	d3,d1			; reset table start
 blind_fader_in_skip2
 	dbf	d6,blind_fader_in_loop2
 	addq.w	#bf_step2,d2		; increase table start
-	cmp.w	d3,d2			; end of table ?
+	cmp.w	d3,d2			; overflow ?
 	blt.s	blind_fader_in_skip3
 	sub.w	d3,d2			; reset table start
 blind_fader_in_skip3
@@ -775,30 +772,30 @@ blind_fader_out_skip2
 	ENDC
 	move.l	cl2_display(a3),a4
 	ADDF.W	cl2_extension1_entry+cl2_ext1_BPL1DAT,a4
-	moveq	#bf_lamellas_number-1,d7
+	MOVEF.W	bf_lamellas_number-1,d7
 blind_fader_out_loop1
 	move.w	d2,d1			; table start
-	moveq	#bf_lamella_height-1,d6
+	MOVEF.W	bf_lamella_height-1,d6
 blind_fader_out_loop2
-	move.w	(a0,d1.w*2),d0		; register address
+	move.w	(a0,d1.w*2),d0		; register address (NOOP or BPL1DAT)
 	IFNE cl2_size1
-		move.w	d0,(a1)
+		move.w	d0,(a1)		; register address
 		add.l	d4,a1		; next line
 	ENDC
 	IFNE cl2_size2
-		move.w	d0,(a2)
+		move.w	d0,(a2)		; register address
 		add.l	d4,a2		; next line
 	ENDC
-	move.w	d0,(a4)
+	move.w	d0,(a4)			; register address
 	addq.w	#bf_step1,d1		; next entry
 	add.l	d4,a4			; next line
-	cmp.w	d3,d1			; end of table ?
+	cmp.w	d3,d1			; overflow ?
 	blt.s	blind_fader_out_skip3
 	sub.w	d3,d1			; reset table start
 blind_fader_out_skip3
 	dbf	d6,blind_fader_out_loop2
 	addq.w	#bf_step2,d2		; increase table start
-	cmp.w	d3,d2			; end of table ?
+	cmp.w	d3,d2			; overflow ?
 	blt.s	blind_fader_out_skip4
 	sub.w	d3,d2			; reset table start
 blind_fader_out_skip4
@@ -808,6 +805,7 @@ blind_fader_out_quit
 	rts
 
 
+; Effects handler
 	CNOP 0,4
 effects_handler
 	moveq	#INTF_SOFTINT,d1
@@ -843,7 +841,6 @@ eh_stop_all
 
 	INCLUDE "int-autovectors-handlers.i"
 
-
 	CNOP 0,4
 nmi_interrupt_server
 	rts
@@ -856,20 +853,20 @@ nmi_interrupt_server
 
 
 	CNOP 0,4
-pf1_rgb8_color_table
+pf1_color_table
 	INCLUDE "RasterMaster:colorpalettes/03_tb_Colorgradient.ct"
 
 
-; Twisted-Bars3.1.5
+; Twisted-Bars
 	CNOP 0,4
 tb315_yz_coordinates
-	DS.W tb315_bars_number*cl2_display_width*2
+	DS.W tb315_bars_number*cl2_chunky_columns_number*2
 
 
 ; Wave-Effect
 	CNOP 0,2
 we_y_coordinates
-	DS.W cl2_display_width
+	DS.W cl2_chunky_columns_number
 
 
 ; Blind-Fader

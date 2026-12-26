@@ -167,7 +167,7 @@ diwhigh_bits			EQU (((display_window_hstop&$100)>>8)*DIWHIGHF_HSTOP8)|(((display
 fmode_bits			EQU FMODEF_SPR32|FMODEF_SPAGEM
 
 cl2_display_x_size		EQU 0
-cl2_display_width		EQU cl2_display_x_size/8
+cl2_chunky_columns_number	EQU cl2_display_x_size/8
 cl2_display_y_size		EQU visible_lines_number
 cl2_hstart1			EQU (ddfstrt_bits*2)-((pf1_depth3*CMOVE_SLOT_PERIOD)+(1*CMOVE_SLOT_PERIOD))
 
@@ -204,19 +204,19 @@ wd_x_step			EQU 1
 wd_table_length			EQU cs_scope_x_size
 
 ; Image-Fader
-if_rgb8_start_color		EQU 1
-if_rgb8_color_table_offset	EQU 1
-if_rgb8_colors_number		EQU pf1_colors_number-1
+if_start_color			EQU 1
+if_color_table_offset		EQU 1
+if_colors_number		EQU pf1_colors_number-1
 
-ifi_rgb8_fader_speed_max	EQU 4
-ifi_rgb8_fader_radius		EQU ifi_rgb8_fader_speed_max
-ifi_rgb8_fader_center		EQU ifi_rgb8_fader_speed_max+1
-ifi_rgb8_fader_angle_speed	EQU 4
+ifi_fader_speed_max		EQU 4
+ifi_fader_radius		EQU ifi_fader_speed_max
+ifi_fader_center		EQU ifi_fader_speed_max+1
+ifi_fader_angle_speed		EQU 4
 
-ifo_rgb8_fader_speed_max	EQU 3
-ifo_rgb8_fader_radius		EQU ifo_rgb8_fader_speed_max
-ifo_rgb8_fader_center		EQU ifo_rgb8_fader_speed_max+1
-ifo_rgb8_fader_angle_speed	EQU 1
+ifo_fader_speed_max		EQU 3
+ifo_fader_radius		EQU ifo_fader_speed_max
+ifo_fader_center		EQU ifo_fader_speed_max+1
+ifo_fader_angle_speed		EQU 1
 
 ; Image-Pixel-Fader
 ipf_source_size			EQU 32
@@ -518,14 +518,14 @@ spr7_y_size2			EQU sprite7_size/(spr_x_size2/LONGWORD_SIZE)
 wd_active			RS.W 1
 
 ; Image-Fader
-if_rgb8_colors_counter		RS.W 1
-if_rgb8_copy_colors_active	RS.W 1
+if_colors_counter		RS.W 1
+if_copy_colors_active		RS.W 1
 
-ifi_rgb8_active			RS.W 1
-ifi_rgb8_fader_angle		RS.W 1
+ifi_active			RS.W 1
+ifi_fader_angle			RS.W 1
 
-ifo_rgb8_active			RS.W 1
-ifo_rgb8_fader_angle		RS.W 1
+ifo_active			RS.W 1
+ifo_fader_angle			RS.W 1
 
 ; Image-Pixel-Fader
 	RS_ALIGN_LONGWORD
@@ -534,12 +534,12 @@ ipf_destination_size		RS.W 1
 
 ; Image-Pixel-Fader-In
 ipfi_active			RS.W 1
-ipfi_counter		RS.W 1
+ipfi_counter			RS.W 1
 ipfi_delay_angle		RS.W 1
 
 ; Image-Pixel-Fader-Out
 ipfo_active			RS.W 1
-ipfo_counter		RS.W 1
+ipfo_counter			RS.W 1
 ipfo_delay_angle		RS.W 1
 
 ; Effects-Handler
@@ -571,15 +571,15 @@ init_main_variables
 
 ; Image-Fader
 	moveq	#TRUE,d0
-	move.w	d0,if_rgb8_colors_counter(a3)
-	move.w	d1,if_rgb8_copy_colors_active(a3)
+	move.w	d0,if_colors_counter(a3)
+	move.w	d1,if_copy_colors_active(a3)
 
-	move.w	d1,ifi_rgb8_active(a3)
-	moveq	#sine_table_length/4,d2
-	move.w	d2,ifi_rgb8_fader_angle(a3) ; 90°
+	move.w	d1,ifi_active(a3)
+	MOVEF.W	sine_table_length/4,d2	; 90°
+	move.w	d2,ifi_fader_angle(a3)	; 90°
 
-	move.w	d1,ifo_rgb8_active(a3)
-	move.w	d2,ifo_rgb8_fader_angle(a3) ; 90°
+	move.w	d1,ifo_active(a3)
+	move.w	d2,ifo_fader_angle(a3)	; 90°
 
 ; Image-Pixel-Fader
 	move.l	d0,ipf_mask(a3)
@@ -588,12 +588,12 @@ init_main_variables
 ; Image-Pixel-Fader-In
 	move.w	d1,ipfi_active(a3)
 	move.w	d0,ipfi_counter(a3)
-	move.w	d2,ipfi_delay_angle(a3) ; 90°
+	move.w	d2,ipfi_delay_angle(a3)	; 90°
 
 ; Image-Pixel-Fader-Out
 	move.w	d1,ipfo_active(a3)
 	move.w	d0,ipfo_counter(a3)
-	move.w	d2,ipfo_delay_angle(a3) ; 90°
+	move.w	d2,ipfo_delay_angle(a3)	; 90°
 
 ; Effects-Handler
 	move.w	d0,eh_trigger_number(a3)
@@ -616,10 +616,10 @@ init_main
 	CNOP 0,4
 init_colors
 	CPU_SELECT_COLOR_HIGH_BANK 4
-	CPU_LOAD_COLORMAP_HIGH COLOR00,16,spr_rgb8_color_table
+	CPU_LOAD_COLORMAP_HIGH COLOR00,16,spr_color_table
 
 	CPU_SELECT_COLOR_LOW_BANK 4
-	CPU_LOAD_COLORMAP_LOW COLOR00,16,spr_rgb8_color_table
+	CPU_LOAD_COLORMAP_LOW COLOR00,16,spr_color_table
 	rts
 
 
@@ -628,7 +628,6 @@ init_sprites
 	bsr.s	spr_init_pointers_table
 	bsr.s	lg_init_attached_sprites_cluster
 	rts
-
 
 	INIT_SPRITE_POINTERS_TABLE
 
@@ -697,7 +696,7 @@ cl1_init_copperlist
 
 	CNOP 0,4
 cl1_init_colors
-	COP_LOAD_COLORMAP_HIGH COLOR00,32,pf1_rgb8_color_table
+	COP_LOAD_COLORMAP_HIGH COLOR00,32,pf1_color_table
 	COP_SELECT_COLOR_HIGH_BANK 1
 	COP_LOAD_COLORMAP_HIGH COLOR00,32
 	COP_SELECT_COLOR_HIGH_BANK 2
@@ -706,7 +705,7 @@ cl1_init_colors
 	COP_LOAD_COLORMAP_HIGH COLOR00,32
 
 	COP_SELECT_COLOR_LOW_BANK 0
-	COP_LOAD_COLORMAP_LOW COLOR00,32,pf1_rgb8_color_table
+	COP_LOAD_COLORMAP_LOW COLOR00,32,pf1_color_table
 	COP_SELECT_COLOR_LOW_BANK 1
 	COP_LOAD_COLORMAP_LOW COLOR00,32
 	COP_SELECT_COLOR_LOW_BANK 2
@@ -744,7 +743,7 @@ cl2_init_bpldat
 	move.w	#BPL2DAT,d2
 	move.w	#BPL3DAT,d3
 	move.w	#BPL4DAT,d4
-	move.l	#(((CL_Y_WRAPPING<<24)|(((cl2_hstart1/4)*2)<<16))|$10000)|$fffe,d5 ; y wrap
+	move.l	#(((CL_Y_WRAPPING<<24)|(((cl2_hstart1/4)*2)<<16))|$10000)|$fffe,d5 ; CWAIT wrapping
 	move.l	#1<<24,d6		; next line
 	MOVEF.W cl2_display_y_size-1,d7
 cl2_init_bpldat_loop
@@ -802,7 +801,7 @@ beam_routines
 	bsr	wobble_display
 	bsr	image_fader_in
 	bsr	image_fader_out
-	bsr	if_rgb8_copy_color_table
+	bsr	if_copy_color_table
 	bsr	image_pixel_fader_in
 	bsr	image_pixel_fader_out
 	jsr	mouse_handler
@@ -825,6 +824,7 @@ beam_routines_quit
 	SET_COPPERLIST cl2
 
 
+; Fetch-Channels data
 	CNOP 0,4
 fetch_channels_data
 	move.l	#PAL_CLOCK_CONSTANT/PAL_FPS,d6
@@ -919,16 +919,17 @@ fetch_sample_data_quit
 	rts
 
 
+; Wobble display
 	CNOP 0,4
 wobble_display
 	tst.w	wd_active(a3)
 	bne.s	wobble_display_quit
-	MOVEF.W $ff,d3			; scrolling mask H0-H7
-	moveq	#cl2_extension1_size,d4
+	MOVEF.W $ff,d3			; scrolling mask H0..H7
+	MOVEF.W	cl2_extension1_size,d4
 	IFGE visible_lines_number-212
-		move.w	#(cl2_display_y_size-(CL_Y_WRAPPING-cl2_vstart1))-1,d5 ; y wrap
+		move.w	#(cl2_display_y_size-(CL_Y_WRAPPING-cl2_vstart1))-1,d5 ; CWAIT wrapping
 	ENDC
-	MOVEF.W wd_table_length-1,d6	; overflow 360°
+	MOVEF.W wd_table_length-1,d6	; overflow
 	lea	cs_audio_channel_data(pc),a0
 	move.l	cl2_construction2(a3),a1
 	ADDF.W	cl2_extension1_entry+cl2_ext1_BPLCON1+WORD_SIZE,a1
@@ -938,7 +939,7 @@ wobble_display_loop
 	PF_SOFTSCROLL_64PIXEL_LORES d0,d1,d3
 	move.w	d0,(a1)			; BPLCON1
 	IFGE visible_lines_number-212
-		cmp.w	d5,d7		; y wrap ?
+		cmp.w	d5,d7		; y wrapping ?
 		bne.s	wobble_display_skip
 		addq.w	#LONGWORD_SIZE,a1 ; skip CWAIT
 wobble_display_skip
@@ -951,74 +952,73 @@ wobble_display_quit
 	rts
 
 
+; Image-Fader
 	CNOP 0,4
 image_fader_in
 	movem.l a4-a6,-(a7)
-	tst.w	ifi_rgb8_active(a3)
+	tst.w	ifi_active(a3)
 	bne.s	image_fader_in_quit
-	move.w	ifi_rgb8_fader_angle(a3),d2
+	move.w	ifi_fader_angle(a3),d2
 	move.w	d2,d0
-	ADDF.W	ifi_rgb8_fader_angle_speed,d0
+	ADDF.W	ifi_fader_angle_speed,d0
 	cmp.w	#sine_table_length/2,d0 ; overflow ?
 	ble.s	image_fader_in_skip
 	MOVEF.W sine_table_length/2,d0	; reset angle
 image_fader_in_skip
-	move.w	d0,ifi_rgb8_fader_angle(a3) 
-	MOVEF.W if_rgb8_colors_number*3,d6 ; RGB counter
+	move.w	d0,ifi_fader_angle(a3) 
+	MOVEF.W if_colors_number*3,d6	; RGB counter
 	lea	sine_table(pc),a0	
 	move.l	(a0,d2.w*4),d0		; sin(w)
-	MULUF.L ifi_rgb8_fader_radius*2,d0 ; y' = yr*sin(w)
+	MULUF.L ifi_fader_radius*2,d0	; y' = yr*sin(w)
 	swap	d0			; /2^16
-	ADDF.W	ifi_rgb8_fader_center,d0
-	lea	pf1_rgb8_color_table+(if_rgb8_color_table_offset*LONGWORD_SIZE)(pc),a0 ; colors buffer
-	lea	ifi_rgb8_color_table+(if_rgb8_color_table_offset*LONGWORD_SIZE)(pc),a1 ; destination colors
-	MOVEF.W if_rgb8_colors_number-1,d7
-	bsr	if_rgb8_fader
-	move.w	d0,if_rgb8_colors_counter(a3) ; fader finished ?
+	ADDF.W	ifi_fader_center,d0
+	lea	pf1_color_table+(if_color_table_offset*LONGWORD_SIZE)(pc),a0 ; colors buffer
+	lea	ifi_color_table+(if_color_table_offset*LONGWORD_SIZE)(pc),a1 ; destination colors
+	MOVEF.W if_colors_number-1,d7
+	bsr	if_fader
+	move.w	d0,if_colors_counter(a3) ; fader finished ?
 	bne.s	image_fader_in_quit
-	move.w	#FALSE,ifi_rgb8_active(a3)
+	move.w	#FALSE,ifi_active(a3)
 image_fader_in_quit
 	movem.l (a7)+,a4-a6
 	rts
 
-
 	CNOP 0,4
 image_fader_out
 	movem.l a4-a6,-(a7)
-	tst.w	ifo_rgb8_active(a3)
+	tst.w	ifo_active(a3)
 	bne.s	image_fader_out_quit
-	move.w	ifo_rgb8_fader_angle(a3),d2
+	move.w	ifo_fader_angle(a3),d2
 	move.w	d2,d0
-	ADDF.W	ifo_rgb8_fader_angle_speed,d0
+	ADDF.W	ifo_fader_angle_speed,d0
 	cmp.w	#sine_table_length/2,d0	; overflow ?
 	ble.s   image_fader_out_skip
 	MOVEF.W sine_table_length/2,d0	; reset angle
 image_fader_out_skip
-	move.w	d0,ifo_rgb8_fader_angle(a3) 
-	MOVEF.W if_rgb8_colors_number*3,d6 ; RGB counter
+	move.w	d0,ifo_fader_angle(a3) 
+	MOVEF.W if_colors_number*3,d6	; RGB counter
 	lea	sine_table(pc),a0	
 	move.l	(a0,d2.w*4),d0		; sin(w)
-	MULUF.L ifo_rgb8_fader_radius*2,d0,d1 ; y' = yr*sin(w)
+	MULUF.L ifo_fader_radius*2,d0,d1 ; y' = yr*sin(w)
 	swap	d0			; /2^16
-	ADDF.W	ifo_rgb8_fader_center,d0
-	lea	pf1_rgb8_color_table+(if_rgb8_color_table_offset*LONGWORD_SIZE)(pc),a0 ; colors buffer
-	lea	ifo_rgb8_color_table+(if_rgb8_color_table_offset*LONGWORD_SIZE)(pc),a1 ; destination colors
-	MOVEF.W if_rgb8_colors_number-1,d7
-	bsr.s	if_rgb8_fader
-	move.w	d0,if_rgb8_colors_counter(a3) ; fader finished ?
+	ADDF.W	ifo_fader_center,d0
+	lea	pf1_color_table+(if_color_table_offset*LONGWORD_SIZE)(pc),a0 ; colors buffer
+	lea	ifo_color_table+(if_color_table_offset*LONGWORD_SIZE)(pc),a1 ; destination colors
+	MOVEF.W if_colors_number-1,d7
+	bsr.s	if_fader
+	move.w	d0,if_colors_counter(a3) ; fader finished ?
 	bne.s	image_fader_out_quit
-	move.w	#FALSE,ifo_rgb8_active(a3)
+	move.w	#FALSE,ifo_active(a3)
 image_fader_out_quit
 	movem.l (a7)+,a4-a6
 	rts
 
-
 	RGB8_COLOR_FADER if
-
 
 	COPY_RGB8_COLORS_TO_COPPERLIST if,pf1,cl1,cl1_COLOR00_high1,cl1_COLOR00_low1
 
 
+; Image-Pixel-Fader
 	CNOP 0,4
 image_pixel_fader_in
 	tst.w	ipfi_active(a3)
@@ -1028,7 +1028,7 @@ image_pixel_fader_in
 	move.w	ipfi_delay_angle(a3),d2
 	move.w	d2,d0
 	ADDF.W	ipfi_delay_angle_speed,d0
-	cmp.w	#sine_table_length/2,d0	; 180° ?
+	cmp.w	#sine_table_length/2,d0	; overflow ?
 	ble.s	image_pixel_fader_in_skip1
 	MOVEF.W sine_table_length/2,d0
 image_pixel_fader_in_skip1
@@ -1039,7 +1039,7 @@ image_pixel_fader_in_skip1
 	swap	d0			; /2^16
 	addq.w	#ipfi_delay_center,d0
 	move.w	d0,ipfi_counter(a3)
-	moveq	#ipf_source_size,d3
+	MOVEF.W	ipf_source_size,d3
 	moveq	#0,d4
 	swap	d3			; *2^16
 	move.w	ipf_destination_size(a3),d4
@@ -1068,7 +1068,6 @@ image_pixel_fader_in_in_loop
 image_pixel_fader_in_quit
 	rts
 
-
 	CNOP 0,4
 image_pixel_fader_out
 	tst.w	ipfo_active(a3)
@@ -1078,7 +1077,7 @@ image_pixel_fader_out
 	move.w	ipfo_delay_angle(a3),d2
 	move.w	d2,d0
 	ADDF.W	ipfo_delay_angle_speed,d0
-	cmp.w	#sine_table_length/2,d0	; 180° ?
+	cmp.w	#sine_table_length/2,d0	; overflow ?
 	ble.s	image_pixel_fader_out_skip1
 	MOVEF.W sine_table_length/2,d0
 image_pixel_fader_out_skip1
@@ -1089,7 +1088,7 @@ image_pixel_fader_out_skip1
 	swap	d0			; /2^16
 	ADDF.W	ipfo_delay_center,d0
 	move.w	d0,ipfo_counter(a3)
-	moveq	#ipf_source_size,d3
+	MOVEF.W	ipf_source_size,d3
 	moveq	#0,d4
 	swap	d3			; *2^16
 	move.w	ipf_destination_size(a3),d4
@@ -1119,12 +1118,12 @@ image_pixel_fader_out_loop
 image_pixel_fader_out_quit
 	rts
 
-
 	CNOP 0,4
 ipf_random_pixel_data_copy
 	movem.l a4-a5,-(a7)
 	move.l	ipf_mask(a3),d1
 	lea	spr_pointers_display(pc),a5
+; Sprite pair 0&1
 	move.l	(a5)+,a0		; Sprite0 structure
 	ADDF.W	(spr_pixel_per_datafetch/8)*2,a0 ; skip header
 	lea	lg_image_data,a1	; 1st quadword bitplane 1
@@ -1133,7 +1132,7 @@ ipf_random_pixel_data_copy
 	ADDF.W	(spr_pixel_per_datafetch/8)*2,a0 ; skip header
 	lea	lg_image_data+(lg_image_plane_width*2),a1 ; 1st quadword bitplane 3
 	bsr	ipf_init_sprite_bitmap
-
+; Sprite pair 2&3
 	move.l	(a5)+,a0		; Sprite2 structure
 	ADDF.W	(spr_pixel_per_datafetch/8)*2,a0 ; skip header
 	lea	lg_image_data+QUADWORD_SIZE,a1	; 2nd quadword bitplane 1
@@ -1142,7 +1141,7 @@ ipf_random_pixel_data_copy
 	ADDF.W	(spr_pixel_per_datafetch/8)*2,a0 ; skip header
 	lea	lg_image_data+QUADWORD_SIZE+(lg_image_plane_width*2),a1 ; 2nd quadword bitplane 3
 	bsr	ipf_init_sprite_bitmap
-
+; Sprite pair 4&5
 	move.l	(a5)+,a0		; Sprite4 structure
 	ADDF.W	(spr_pixel_per_datafetch/8)*2,a0 ; skip header
 	lea	lg_image_data+(QUADWORD_SIZE*2),a1 ; 3rd quadword
@@ -1151,7 +1150,7 @@ ipf_random_pixel_data_copy
 	ADDF.W	(spr_pixel_per_datafetch/8)*2,a0 ; skip header
 	lea	lg_image_data+(QUADWORD_SIZE*2)+(lg_image_plane_width*2),a1 ; 3rd quadword bitplane 1
 	bsr.s	ipf_init_sprite_bitmap
-
+; Sprite pair 6&7
 	move.l	(a5)+,a0		; Sprite6 structure
 	ADDF.W	(spr_pixel_per_datafetch/8)*2,a0 ; skip header
 	lea	lg_image_data+(QUADWORD_SIZE*3),a1 ; 4th quadword bitplane 3 bitplane 1
@@ -1197,6 +1196,7 @@ ipf_init_sprite_bitmap_loop
 	rts
 
 
+; Effects-Handler
 	CNOP 0,4
 effects_handler
 	moveq	#INTF_SOFTINT,d1
@@ -1224,9 +1224,9 @@ effects_handler_quit
 	rts
 	CNOP 0,4
 eh_start_image_fader_in
-	clr.w	ifi_rgb8_active(a3)
-	move.w	#if_rgb8_colors_number*3,if_rgb8_colors_counter(a3)
-	clr.w	if_rgb8_copy_colors_active(a3)
+	clr.w	ifi_active(a3)
+	move.w	#if_colors_number*3,if_colors_counter(a3)
+	clr.w	if_copy_colors_active(a3)
 	bra.s	effects_handler_quit
 	CNOP 0,4
 eh_start_wobble_display
@@ -1244,9 +1244,9 @@ eh_start_image_pixel_fader_out
 	bra.s	effects_handler_quit
 	CNOP 0,4
 eh_start_image_fader_out
-	clr.w	ifo_rgb8_active(a3)
-	move.w	#if_rgb8_colors_number*3,if_rgb8_colors_counter(a3)
-	clr.w	if_rgb8_copy_colors_active(a3)
+	clr.w	ifo_active(a3)
+	move.w	#if_colors_number*3,if_colors_counter(a3)
+	clr.w	if_copy_colors_active(a3)
 	bra.s	effects_handler_quit
 	CNOP 0,4
 eh_stop_all
@@ -1254,10 +1254,7 @@ eh_stop_all
 	bra.s	effects_handler_quit
 
 
-
-; Input
-; Result
-; d0.l	Return code
+; Mouse-Handler
 	CNOP 0,4
 mouse_handler
 	btst	#CIAB_GAMEPORT0,CIAPRA(a4) ; LMB pressed ?
@@ -1273,7 +1270,6 @@ mouse_handler_skip
 
 	INCLUDE "int-autovectors-handlers.i"
 
-
 	CNOP 0,4
 nmi_interrupt_server
 	rts
@@ -1286,14 +1282,14 @@ nmi_interrupt_server
 
 
 	CNOP 0,4
-pf1_rgb8_color_table
+pf1_color_table
 	REPT pf1_colors_number
 	DC.L color00_bits
 	ENDR
 
 
 	CNOP 0,4
-spr_rgb8_color_table
+spr_color_table
 	INCLUDE "RasterMaster:colorpalettes/256x75x16-Group-Logo.ct"
 
 
@@ -1315,11 +1311,11 @@ cs_audio_channel_data
 
 ; Image-Fader
 	CNOP 0,4
-ifi_rgb8_color_table
+ifi_color_table
 	INCLUDE "RasterMaster:colorpalettes/352x256x128-Title.ct"
 
 	CNOP 0,4
-ifo_rgb8_color_table
+ifo_color_table
 	REPT pf1_colors_number
 	DC.L color00_bits
 	ENDR

@@ -240,14 +240,14 @@ cl1_begin			RS.B 0
 
 	INCLUDE "copperlist1.i"
 
-cl1_BPLCON3_colormap_low			RS.L 1
+cl1_BPLCON3_colormap_low	RS.L 1
 cl1_WAIT1			RS.L 1
 cl1_WAIT2			RS.L 1
 cl1_INTREQ			RS.L 1
 
 cl1_end				RS.L 1
 
-cl1_copperlist_size RS.B 0
+cl1_copperlist_size		RS.B 0
 
 
 cl1_size1			EQU 0
@@ -376,7 +376,7 @@ init_main
 pt_decrunch_audio_data
 	lea	pt_auddata,a0		; source: crunched data
 	lea	custom_memory_table(pc),a2
-	move.l	cme_memory_pointer(a2),a1 ; festination: decrunched data
+	move.l	cme_memory_pointer(a2),a1 ; destination: decrunched data
 	move.l	a1,pt_Song(a3)
 	movem.l a2-a6,-(a7)
 	bsr	decrunch_data
@@ -412,10 +412,10 @@ init_CIA_timers
 	CNOP 0,4
 init_colors
 	CPU_SELECT_COLOR_HIGH_BANK 0
-	CPU_LOAD_COLORMAP_HIGH COLOR00,1,pf1_rgb8_color_table
+	CPU_LOAD_COLORMAP_HIGH COLOR00,1,pf1_color_table
 
 	CPU_SELECT_COLOR_LOW_BANK 0
-	CPU_LOAD_COLORMAP_LOW COLOR00,1,pf1_rgb8_color_table
+	CPU_LOAD_COLORMAP_LOW COLOR00,1,pf1_color_table
 	rts
 
 
@@ -436,7 +436,7 @@ cl1_init_copperlist
 alloc_custom_memory
 	move.l	global_references_table(a3),a2
 	move.l	gr_custom_memory_table(a2),a2
-	moveq	#custom_memory_number-1,d7
+	MOVEF.W	custom_memory_number-1,d7
 alloc_custom_memory_loop
 	move.l	(a2)+,d0		; memory size
 	CMPF.L	CUSTOM_MEMORY_CHIP,(a2)+ ; type: chip memory ?
@@ -487,7 +487,7 @@ main
 free_custom_memory
 	move.l	global_references_table(a3),a2
 	move.l	gr_custom_memory_table(a2),a2
-	moveq	#custom_memory_number-1,d7
+	MOVEF.W	custom_memory_number-1,d7
 free_custom_memory_loop
 	move.l	(a2),d0			; memory size
 	addq.w	#QUADWORD_SIZE,a2	; skip size and type
@@ -502,7 +502,6 @@ free_custom_memory_skip
 
 	INCLUDE "int-autovectors-handlers.i"
 
-
 	IFEQ pt_ciatiming_enabled
 		CNOP 0,4
 ciab_ta_interrupt_server
@@ -510,7 +509,6 @@ ciab_ta_interrupt_server
 		CNOP 0,4
 vertb_interrupt_server
 	ENDC
-
 
 ; PT-Replay
 	IFEQ pt_music_fader_enabled
@@ -536,11 +534,9 @@ pt_SetSoftInterrupt
 	move.w	#INTF_SOFTINT|INTF_SETCLR,_CUSTOM+INTREQ
 	rts
 
-
 	CNOP 0,4
 ciab_tb_interrupt_server
 	PT_TIMER_INTERRUPT_SERVER
-
 
 	CNOP 0,4
 exter_interrupt_server
@@ -570,11 +566,11 @@ decrunch_data
 
 
 	CNOP 0,4
-pf1_rgb8_color_table
+pf1_color_table
 	DC.L color00_bits
 
 
-; Stone-Cracher
+; Stone-Cracker
 sc_newd1
 	DC.B $08,$07,$06,$05,$04,$03,$02,$01
 	DC.B $88,$87,$86,$85,$84,$83,$82,$81

@@ -153,7 +153,7 @@ diwhigh_bits			EQU (((display_window_hstop&$100)>>8)*DIWHIGHF_HSTOP8)+(((display
 fmode_bits			EQU 0
 
 cl2_display_x_size		EQU 456
-cl2_display_width		EQU cl2_display_x_size/8
+cl2_chunky_columns_number	EQU cl2_display_x_size/8
 cl2_display_y_size		EQU visible_lines_number-2
 cl2_hstart1			EQU 0
 cl2_vstart1			EQU MINROW
@@ -403,11 +403,12 @@ init_main_variables
 
 ; Vert-Shade-Bars
 	move.w	d0,vsb_active(a3)
-	move.w	#sine_table_length/4,vsb_y_radius_angle(a3) ; 90°
+	MOVEF.W	sine_table_length/4,d2	; 90°
+	move.w	d2,vsb_y_radius_angle(a3) ; 90°
 	move.w	d0,vsb_y_angle(a3)	; 0°
 
 ; Vert-Border-Fader
-	move.w	#sine_table_length/4,vbf_fader_angle(a3)
+	move.w	d2,vbf_fader_angle(a3)	; 90°
 	move.w	#display_window_vstart,vbf_display_window_vstart(a3)
 	move.w	#display_window_vstop,vbf_display_window_vstop(a3)
 
@@ -433,7 +434,7 @@ init_main
 	CNOP 0,4
 init_colors
 	CPU_SELECT_COLOR_HIGH_BANK 0
-	CPU_LOAD_COLORMAP_HIGH COLOR00,32,pf1_rgb8_color_table
+	CPU_LOAD_COLORMAP_HIGH COLOR00,32,pf1_color_table
 	CPU_SELECT_COLOR_HIGH_BANK 1
 	CPU_LOAD_COLORMAP_HIGH COLOR00,32
 	CPU_SELECT_COLOR_HIGH_BANK 2
@@ -450,7 +451,7 @@ init_colors
 	CPU_LOAD_COLORMAP_HIGH COLOR00,32
 
 	CPU_SELECT_COLOR_LOW_BANK 0
-	CPU_LOAD_COLORMAP_LOW COLOR00,32,pf1_rgb8_color_table
+	CPU_LOAD_COLORMAP_LOW COLOR00,32,pf1_color_table
 	CPU_SELECT_COLOR_LOW_BANK 1
 	CPU_LOAD_COLORMAP_LOW COLOR00,32
 	CPU_SELECT_COLOR_LOW_BANK 2
@@ -498,7 +499,7 @@ cl2_init_copperlist
 cl2_init_bplcon4_chunky
 	move.l	#(BPLCON4<<16)|bplcon4_bits,d0
 	COP_WAIT cl2_hstart1,cl2_vstart1
-	move.w	#(cl2_display_width*cl2_display_y_size)-1,d7 ; number of columns
+	move.w	#(cl2_chunky_columns_number*cl2_display_y_size)-1,d7 ; number of columns
 cl2_init_bplcon4_chunky_loop
 	move.l	d0,(a0)+		; BPLCON4
 	dbf	d7,cl2_init_bplcon4_chunky_loop
@@ -550,6 +551,7 @@ beam_routines_quit
 	SET_COPPERLIST cl2
 
 
+; Vert-Shade-Bars
 	CNOP 0,4
 vert_shade_bars
 	tst.w	vsb_active(a3)
@@ -568,9 +570,9 @@ vert_shade_bars
 	MOVEF.W vsb_y_radius*4,d4
 	MOVEF.W vsb_y_angle_step,d5
 	lea	sine_table_512,a0 
-	move.l	chip_memory(a3),a1	; lines colors table
+	move.l	chip_memory(a3),a1	; colours table
 	move.w	#vsb_y_center,a2
-	moveq	#vsb_bars_number-1,d7
+	MOVEF.W	vsb_bars_number-1,d7
 vert_shade_bars_loop
 	move.w	WORD_SIZE(a0,d2.w*4),d0	; cos(w)
 	muls.w	d4,d0			; yr' = yr*cos(w)
@@ -578,7 +580,7 @@ vert_shade_bars_loop
 	muls.w	WORD_SIZE(a0,d3.w*4),d0	; y' = yr'*sin(w)
 	swap	d0			; /2^16
 	add.w	a2,d0			; y' + y center
-	addq.b	#1,(a1,d0.w*2)		; increase color number
+	addq.b	#1,(a1,d0.w*2)		; increase colour number
 	addq.b	#2,WORD_SIZE*1(a1,d0.w*2)
 	addq.b	#3,WORD_SIZE*2(a1,d0.w*2)
 	addq.b	#4,WORD_SIZE*3(a1,d0.w*2)
@@ -602,21 +604,20 @@ vert_shade_bars_loop
 vert_shade_bars_quit
 	rts
 
-
 	CNOP 0,4
 zzp5_get_y_coordinates
 	movem.l a3-a5,-(a7)
 	move.l	a7,save_a7(a3)	
 	bsr	zzp5_get_y_coordinates_init
 	MOVEF.W zzp5_y_center,d1
-	move.w	zzp5_y_radius_angle(a3),d2 ; 1st radius y angle
+	move.w	zzp5_y_radius_angle(a3),d2
 	move.w	d2,d0		
 	lea	sine_table_512,a0	
 	move.w	WORD_SIZE(a0,d2.w*4),d2	; sin(w)
 	asr.w	#8,d2			; yr' = yr*sin(w)
 	addq.w	#zzp5_y_radius_angle_speed,d0
 	MOVEF.W sine_table_length-1,d6	; overflow
-	move.w	zzp5_y_angle(a3),d3	; 1st y angle
+	move.w	zzp5_y_angle(a3),d3
 	and.w	d6,d0			; remove overflow
 	move.w	d0,zzp5_y_radius_angle(a3) 
 	move.w	d3,d0		
@@ -625,14 +626,14 @@ zzp5_get_y_coordinates
 	move.w	d0,zzp5_y_angle(a3) 
 	;MOVEF.W zzp5_y_radius,d4
 	move.w	#((zzp5_copy_blit_y_size)<<6)|(zzp5_copy_blit_x_size/WORD_BITS),d4 ; BLTSIZE
-	moveq	#zzp5_y_angle_step,d5
+	MOVEF.W	zzp5_y_angle_step,d5
 	move.l	cl2_construction2(a3),a2 
 	ADDF.W	cl2_extension1_entry+cl2_ext1_BPLCON4_1+WORD_SIZE,a2
 	lea	BLTDPT-DMACONR(a6),a4
 	lea	BLTSIZE-DMACONR(a6),a5
 	move.l	chip_memory(a3),a7	; BPLAM table
 	lea	BLTAPT-DMACONR(a6),a3
-	moveq	#cl2_display_width-1,d7 ; number of columns
+	MOVEF.W	cl2_chunky_columns_number-1,d7
 zzp5_get_y_coordinates_loop
 	move.w	d2,d0
 	muls.w	WORD_SIZE(a0,d3.w*4),d0	; y' = yr'*sin(w)
@@ -640,7 +641,7 @@ zzp5_get_y_coordinates_loop
 	add.w	d1,d0			; y' + y center
 	WAITBLIT
 	move.l	a2,(a4)			; destination: cl
-	lea	(a7,d0.w*2),a1		; offset in BPLAM table
+	lea	(a7,d0.w*2),a1		; ooset in  BPLAM table
 	move.l	a1,(a3)			; BPLAM table
 	move.w	d4,(a5)			; start blit operation
 	add.w	d5,d3			; next y angle
@@ -657,11 +658,12 @@ zzp5_get_y_coordinates_init
 	WAITBLIT
 	move.l	#(BC0F_SRCA|BC0F_DEST|ANBNC|ANBC|ABNC|ABC)<<16,BLTCON0-DMACONR(a6) ; minterm D = A
 	moveq	#-1,d0
-	move.l	d0,BLTAFWM-DMACONR(a6)
+	move.l	d0,BLTAFWM-DMACONR(a6)	; no mask
 	move.l	#cl2_extension1_size-zzp5_copy_blit_width,BLTAMOD-DMACONR(a6) ; A&D moduli
 	rts
 
 
+; Vert-Border-Fader
 	CNOP 0,4
 vert_border_fader_out
 	tst.w	vbfo_active(a3)
@@ -677,31 +679,32 @@ vert_border_fader_out
 	add.w	#vbfo_fader_center,d0
 	move.w	vbf_display_window_vstart(a3),d2
 	add.w	d0,d2			; new VSTART
-	cmp.w	#vbf_y_position_center,d2 ; destination reached ?
+	cmp.w	#vbf_y_position_center,d2 ; destination y ?
 	ble.s	vert_border_fader_out_skip1
-	MOVEF.W vbf_y_position_center,d2 ; destination
+	MOVEF.W vbf_y_position_center,d2 ; clip y
 vert_border_fader_out_skip1
 	move.w	vbf_display_window_vstop(a3),d1
 	sub.w	d0,d1			; new VSTOP
 	move.w	d2,vbf_display_window_vstart(a3) 
-	cmp.w	#vbf_y_position_center,d1 ; destination reached ?
+	cmp.w	#vbf_y_position_center,d1 ; destination y ?
 	bge.s	vert_border_fader_out_skip2
 	move.w	#FALSE,vbfo_active(a3)
-	MOVEF.W vbf_y_position_center,d1 ; destination
+	MOVEF.W vbf_y_position_center,d1 ; clip y
 vert_border_fader_out_skip2
 	move.w	d1,vbf_display_window_vstop(a3)
 	move.l	cl1_display(a3),a0 
 	move.w	#diwhigh_bits&(~(DIWHIGHF_VSTART8+DIWHIGHF_VSTART9+DIWHIGHF_vstart10+DIWHIGHF_VSTOP8+DIWHIGHF_VSTOP9+DIWHIGHF_VSTOP10)),d0 ; DIWHIGH
-	move.b	d2,cl1_DIWSTRT+WORD_SIZE(a0) ; VSTART0-VSTART7
+	move.b	d2,cl1_DIWSTRT+WORD_SIZE(a0) ; new VSTART0..7
 	lsr.w	#8,d2			; adjust bits
-	move.b	d1,cl1_DIWSTOP+WORD_SIZE(a0) ; VSTOP0-VSTOP7
-	move.b	d2,d1			; merge with VSTART8-VSTART10
-	or.w	d1,d0			; merge with HSTART/HSTOP
-	move.w	d0,cl1_DIWHIGH+WORD_SIZE(a0) ; VSTART/VSTOP
+	move.b	d1,cl1_DIWSTOP+WORD_SIZE(a0) ; new VSTOP0..7
+	move.b	d2,d1			; merge with VSTART8..10
+	or.w	d1,d0			; merge with HSTART and HSTOP
+	move.w	d0,cl1_DIWHIGH+WORD_SIZE(a0) ; new VSTART and VSTOP
 vert_border_fader_out_quit
 	rts
 
 
+; Effects-Handler
 	CNOP 0,4
 effects_handler
 	moveq	#INTF_SOFTINT,d1
@@ -737,7 +740,6 @@ eh_stop_all
 
 	INCLUDE "int-autovectors-handlers.i"
 
-
 	CNOP 0,4
 nmi_interrupt_server
 	rts
@@ -750,7 +752,7 @@ nmi_interrupt_server
 
 
 	CNOP 0,4
-pf1_rgb8_color_table
+pf1_color_table
 	INCLUDE "RasterMaster:colorpalettes/0b_zzp5_Colorgradient.ct"
 
 

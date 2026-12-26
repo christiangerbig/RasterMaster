@@ -166,7 +166,7 @@ diwhigh_bits			EQU (((display_window_hstop&$100)>>8)*DIWHIGHF_HSTOP8)|(((display
 fmode_bits			EQU FMODEF_SPR32|FMODEF_SPAGEM
 
 cl1_display_x_size		EQU 0
-cl1_display_width		EQU cl1_display_x_size/8
+cl1_chunky_columns_number	EQU cl1_display_x_size/8
 cl1_display_y_size		EQU visible_lines_number
 cl1_hstart1			EQU (ddfstrt_bits*2)-(pf1_depth3*CMOVE_SLOT_PERIOD)
 cl1_vstart1			EQU MINROW
@@ -223,21 +223,21 @@ vts_copy_char_blit_x_size	EQU vts_text_char_x_size
 vts_copy_char_blit_y_size	EQU vts_text_char_y_size*vts_text_char_depth
 
 ; Image-Fader
-if_rgb8_start_color		EQU 1
-if_rgb8_color_table_offset	EQU 1
-if_rgb8_colors_number		EQU pf1_colors_number-1
+if_start_color			EQU 1
+if_color_table_offset		EQU 1
+if_colors_number		EQU pf1_colors_number-1
 
 ; Image-Fader-In
-ifi_rgb8_fader_speed_max	EQU 3
-ifi_rgb8_fader_radius		EQU ifi_rgb8_fader_speed_max
-ifi_rgb8_fader_center		EQU ifi_rgb8_fader_speed_max+1
-ifi_rgb8_fader_angle_speed	EQU 3
+ifi_fader_speed_max		EQU 3
+ifi_fader_radius		EQU ifi_fader_speed_max
+ifi_fader_center		EQU ifi_fader_speed_max+1
+ifi_fader_angle_speed		EQU 3
 
 ; Image-Fader-Out
-ifo_rgb8_fader_speed_max	EQU 3
-ifo_rgb8_fader_radius		EQU ifo_rgb8_fader_speed_max
-ifo_rgb8_fader_center		EQU ifo_rgb8_fader_speed_max+1
-ifo_rgb8_fader_angle_speed	EQU 1
+ifo_fader_speed_max		EQU 3
+ifo_fader_radius		EQU ifo_fader_speed_max
+ifo_fader_center		EQU ifo_fader_speed_max+1
+ifo_fader_angle_speed		EQU 1
 
 ; Scroll-Logo-Left
 sll_x_radius			EQU 88
@@ -481,19 +481,19 @@ spr7_y_size2			EQU sprite7_size/(spr_pixel_per_datafetch/4)
 ; Vert-Text-Scroll
 vts_image			RS.L 1
 vts_vert_scroll_speed		RS.W 1
-vts_text_table_start		RS.W 1
+vts_table_start			RS.W 1
 
 ; Image-Fader
-if_rgb8_colors_counter		RS.W 1
-if_rgb8_copy_colors_active	RS.W 1
+if_colors_counter		RS.W 1
+if_copy_colors_active		RS.W 1
 
 ; Image-Fader-In
-ifi_rgb8_active			RS.W 1
-ifi_rgb8_fader_angle		RS.W 1
+ifi_active			RS.W 1
+ifi_fader_angle			RS.W 1
 
 ; Image-Fader-Out
-ifo_rgb8_active			RS.W 1
-ifo_rgb8_fader_angle		RS.W 1
+ifo_active			RS.W 1
+ifo_fader_angle			RS.W 1
 
 ; Scroll-Logo-Left-In
 slli_active			RS.W 1
@@ -531,21 +531,21 @@ init_main_variables
 	move.l	a0,vts_image(a3)
 	moveq	#TRUE,d0
 	move.w	d0,vts_vert_scroll_speed(a3)
-	move.w	d0,vts_text_table_start(a3)
+	move.w	d0,vts_table_start(a3)
 
 ; Image-Fader
-	move.w	d0,if_rgb8_colors_counter(a3)
+	move.w	d0,if_colors_counter(a3)
 	moveq	#FALSE,d1
-	move.w	d1,if_rgb8_copy_colors_active(a3)
+	move.w	d1,if_copy_colors_active(a3)
 
 ; Image-Fader-In
-	move.w	d1,ifi_rgb8_active(a3)
-	moveq	#sine_table_length/4,d2
-	move.w	d2,ifi_rgb8_fader_angle(a3) ; 90°
+	move.w	d1,ifi_active(a3)
+	MOVEF.W	sine_table_length/4,d2	; 90°
+	move.w	d2,ifi_fader_angle(a3)	; 90°
 
 ; Image-Fader-Out
-	move.w	d1,ifo_rgb8_active(a3)
-	move.w	d2,ifo_rgb8_fader_angle(a3) ; 90°
+	move.w	d1,ifo_active(a3)
+	move.w	d2,ifo_fader_angle(a3)	; 90°
 
 ; Scroll-Logo-Left-In
 	move.w	d1,slli_active(a3)
@@ -579,12 +579,12 @@ init_main
 	CNOP 0,4
 init_colors
 	CPU_SELECT_COLOR_HIGH_BANK 4
-	CPU_LOAD_COLORMAP_HIGH COLOR00,16,spr_rgb8_color_table_logo
-	CPU_LOAD_COLORMAP_HIGH COLOR16,16,spr_rgb8_color_table_vert_text_scroll
+	CPU_LOAD_COLORMAP_HIGH COLOR00,16,spr_color_table_logo
+	CPU_LOAD_COLORMAP_HIGH COLOR16,16,spr_color_table_vert_text_scroll
 
 	CPU_SELECT_COLOR_LOW_BANK 4
-	CPU_LOAD_COLORMAP_LOW COLOR00,16,spr_rgb8_color_table_logo
-	CPU_LOAD_COLORMAP_LOW COLOR16,16,spr_rgb8_color_table_vert_text_scroll
+	CPU_LOAD_COLORMAP_LOW COLOR00,16,spr_color_table_logo
+	CPU_LOAD_COLORMAP_LOW COLOR16,16,spr_color_table_vert_text_scroll
 	rts
 
 
@@ -625,8 +625,8 @@ lg_init_sprites_loop
 ; Vert-Scroll-Text
 	CNOP 0,4
 vts_init_sprites
-	MOVEF.W vts_buffer_x_position*SHIRES_PIXEL_FACTOR,d3 ; X
-	moveq	#vts_buffer_y_position,d4 ; Y
+	MOVEF.W vts_buffer_x_position*SHIRES_PIXEL_FACTOR,d3 ; x
+	MOVEF.W	vts_buffer_y_position,d4 ; y
 	lea	spr_pointers_construction(pc),a2
 	move.l	QUADWORD_SIZE*1(a2),a0	; 1st sprite structure
 	move.l	QUADWORD_SIZE*2(a2),a1	; 2nd sprite structure
@@ -655,7 +655,6 @@ vts_init_sprites
 	move.w	d1,(a2)			; SPR6POS
 	move.w	d2,spr_pixel_per_datafetch/8(a2) ; SPR6CTL
 	rts
-
 
 	COPY_SPRITE_STRUCTURES
 
@@ -734,7 +733,7 @@ cl1_init_copperlist
 
 	CNOP 0,4
 cl1_init_colors
-	COP_LOAD_COLORMAP_HIGH COLOR00,32,pf1_rgb8_color_table
+	COP_LOAD_COLORMAP_HIGH COLOR00,32,pf1_color_table
 	COP_SELECT_COLOR_HIGH_BANK 1
 	COP_LOAD_COLORMAP_HIGH COLOR00,32
 	COP_SELECT_COLOR_HIGH_BANK 2
@@ -743,7 +742,7 @@ cl1_init_colors
 	COP_LOAD_COLORMAP_HIGH COLOR00,32
 
 	COP_SELECT_COLOR_LOW_BANK 0
-	COP_LOAD_COLORMAP_LOW COLOR00,32,pf1_rgb8_color_table
+	COP_LOAD_COLORMAP_LOW COLOR00,32,pf1_color_table
 	COP_SELECT_COLOR_LOW_BANK 1
 	COP_LOAD_COLORMAP_LOW COLOR00,32
 	COP_SELECT_COLOR_LOW_BANK 2
@@ -766,7 +765,7 @@ cl1_init_bpldat
 	move.w	#BPL2DAT,d2
 	move.w	#BPL3DAT,d3
 	move.w	#BPL4DAT,d4
-	move.l	#(((CL_Y_WRAPPING<<24)|(((cl1_hstart1/4)*2)<<16))|$10000)|$fffe,d5 ; CWAIT
+	move.l	#(((CL_Y_WRAPPING<<24)|(((cl1_hstart1/4)*2)<<16))|$10000)|$fffe,d5 ; CWAIT wrapping
 	move.l	#1<<24,d6		; next line
 	MOVEF.W cl1_display_y_size-1,d7
 cl1_init_bpldat_loop
@@ -827,7 +826,7 @@ beam_routines
 	bsr	vts_copy_buffer
 	bsr	image_fader_in
 	bsr	image_fader_out
-	bsr	if_rgb8_copy_color_table
+	bsr	if_copy_color_table
 	jsr	mouse_handler
 	tst.l	d0			; exit ?
 	bne.s	beam_routines_quit
@@ -856,6 +855,7 @@ swap_extra_playfield
 	rts
 
 
+; Vert-Textscroll
 	CNOP 0,4
 vert_text_scroll
 	movem.l a4-a5,-(a7)
@@ -867,19 +867,19 @@ vert_text_scroll
 	move.l	extra_pf1(a3),a4
 	move.l	(a4),a4
 	move.w	#vts_text_chars_per_line*LONGWORD_SIZE,a5
-	moveq	#vts_text_chars_per_column-1,d7
+	MOVEF.W	vts_text_chars_per_column-1,d7
 vert_text_scroll_loop1
 	moveq	#0,d1
 	move.w	(a1),d1			; y
 	move.w	d1,d2
 	MULUF.L extra_pf1_plane_width*extra_pf1_depth,d1,d0 ; y offset in playfield
 	lea	vts_chars_x_positions(pc),a0
-	moveq	#vts_text_chars_per_line-1,d6
+	MOVEF.W	vts_text_chars_per_line-1,d6
 vert_text_scroll_loop2
 	moveq	#0,d0
 	move.w	(a0)+,d0		; x
 	lsr.w	#3,d0			; byte offset
-	add.l	d1,d0			; x offset+y offset
+	add.l	d1,d0			; xy offset
 	add.l	a4,d0			; add playfield address
 	WAITBLIT
 	move.l	(a2)+,BLTAPT-DMACONR(a6) ; character image
@@ -889,10 +889,10 @@ vert_text_scroll_loop2
 	sub.w	vts_vert_scroll_speed(a3),d2 ; decrease y position
 	bpl.s	vert_text_scroll_skip
 	sub.l	a5,a2			; reset pointer
-	moveq	#vts_text_chars_per_line-1,d5
+	MOVEF.W	vts_text_chars_per_line-1,d5
 vert_text_scroll_loop3
 	bsr.s	vts_get_new_char_image
-	move.l	d0,(a2)+		; new character
+	move.l	d0,(a2)+		; new character image
 	dbf	d5,vert_text_scroll_loop3
 	add.w	d4,d2			; reset y
 vert_text_scroll_skip
@@ -907,13 +907,11 @@ vert_text_scroll_init
 	WAITBLIT
 	move.l	#(BC0F_SRCA|BC0F_DEST|ANBNC|ANBC|ABNC|ABC)<<16,BLTCON0-DMACONR(a6) ; minterm D = A
 	moveq	#-1,d0
-	move.l	d0,BLTAFWM-DMACONR(a6)
+	move.l	d0,BLTAFWM-DMACONR(a6) ; no mask
 	move.l	#((vts_image_plane_width-vts_text_char_width)<<16)|(vts_buffer_plane_width-vts_text_char_width),BLTAMOD-DMACONR(a6) ; A&D moduli
 	rts
 
-
 	GET_NEW_CHAR_IMAGE.W vts
-
 
 	CNOP 0,4
 vts_copy_buffer
@@ -944,75 +942,74 @@ vts_copy_buffer_loop
 	rts
 
 
+; Image-Fader
 	CNOP 0,4
 image_fader_in
 	movem.l a4-a6,-(a7)
-	tst.w	ifi_rgb8_active(a3)
+	tst.w	ifi_active(a3)
 	bne.s	image_fader_in_quit
-	move.w	ifi_rgb8_fader_angle(a3),d2
+	move.w	ifi_fader_angle(a3),d2
 	move.w	d2,d0
-	ADDF.W	ifi_rgb8_fader_angle_speed,d0
-	cmp.w	#sine_table_length/2,d0 ; 180° ?
+	ADDF.W	ifi_fader_angle_speed,d0
+	cmp.w	#sine_table_length/2,d0	; overflow ?
 	ble.s	image_fader_in_skip
 	MOVEF.W sine_table_length/2,d0
 
 image_fader_in_skip
-	move.w	d0,ifi_rgb8_fader_angle(a3) 
-	MOVEF.W if_rgb8_colors_number*3,d6 ; RGB counter
+	move.w	d0,ifi_fader_angle(a3) 
+	MOVEF.W if_colors_number*3,d6	; RGB counter
 	lea	sine_table,a0	
 	move.l	(a0,d2.w*4),d0		; sin(w)
-	MULUF.L ifi_rgb8_fader_radius*2,d0,d1 ; y' = yr*sin(w)
+	MULUF.L ifi_fader_radius*2,d0,d1 ; y' = yr*sin(w)
 	swap	d0			; /2^16
-	ADDF.W	ifi_rgb8_fader_center,d0
-	lea	pf1_rgb8_color_table+(if_rgb8_color_table_offset*LONGWORD_SIZE)(pc),a0 ; colors buffer
-	lea	ifi_rgb8_color_table+(if_rgb8_color_table_offset*LONGWORD_SIZE)(pc),a1 ; destination colors
-	MOVEF.W if_rgb8_colors_number-1,d7
-	bsr	if_rgb8_fader
-	move.w	d0,if_rgb8_colors_counter(a3) ; fader finished ?
+	ADDF.W	ifi_fader_center,d0
+	lea	pf1_color_table+(if_color_table_offset*LONGWORD_SIZE)(pc),a0 ; colours buffer
+	lea	ifi_color_table+(if_color_table_offset*LONGWORD_SIZE)(pc),a1 ; destination colours
+	MOVEF.W if_colors_number-1,d7
+	bsr	if_fader
+	move.w	d0,if_colors_counter(a3) ; fader finished ?
 	bne.s	image_fader_in_quit
-	move.w	#FALSE,ifi_rgb8_active(a3)
+	move.w	#FALSE,ifi_active(a3)
 image_fader_in_quit
 	movem.l (a7)+,a4-a6
 	rts
 
-
 	CNOP 0,4
 image_fader_out
 	movem.l a4-a6,-(a7)
-	tst.w	ifo_rgb8_active(a3)
+	tst.w	ifo_active(a3)
 	bne.s	image_fader_out_quit
-	move.w	ifo_rgb8_fader_angle(a3),d2
+	move.w	ifo_fader_angle(a3),d2
 	move.w	d2,d0
-	ADDF.W	ifo_rgb8_fader_angle_speed,d0
-	cmp.w	#sine_table_length/2,d0 ; 180° ?
+	ADDF.W	ifo_fader_angle_speed,d0
+	cmp.w	#sine_table_length/2,d0 ; overflow ?
 	ble.s	image_fader_out_skip
 	MOVEF.W sine_table_length/2,d0
 image_fader_out_skip
-	move.w	d0,ifo_rgb8_fader_angle(a3) 
-	MOVEF.W if_rgb8_colors_number*3,d6 ; RGB counter
+	move.w	d0,ifo_fader_angle(a3) 
+	MOVEF.W if_colors_number*3,d6	; RGB counter
 	lea	sine_table,a0	
 	move.l	(a0,d2.w*4),d0		; sin(w)
-	MULUF.L ifo_rgb8_fader_radius*2,d0,d1 ; y' = yr*sin(w)
+	MULUF.L ifo_fader_radius*2,d0,d1 ; y' = yr*sin(w)
 	swap	d0			; /2^16
-	ADDF.W	ifo_rgb8_fader_center,d0
-	lea	pf1_rgb8_color_table+(if_rgb8_color_table_offset*LONGWORD_SIZE)(pc),a0 ; colors buffer
-	lea	ifo_rgb8_color_table+(if_rgb8_color_table_offset*LONGWORD_SIZE)(pc),a1 ; destination colors
-	MOVEF.W if_rgb8_colors_number-1,d7
-	bsr.s	if_rgb8_fader
-	move.w	d0,if_rgb8_colors_counter(a3) ; fader finished ?
+	ADDF.W	ifo_fader_center,d0
+	lea	pf1_color_table+(if_color_table_offset*LONGWORD_SIZE)(pc),a0 ; colours buffer
+	lea	ifo_color_table+(if_color_table_offset*LONGWORD_SIZE)(pc),a1 ; destination colours
+	MOVEF.W if_colors_number-1,d7
+	bsr.s	if_fader
+	move.w	d0,if_colors_counter(a3) ; fader finished ?
 	bne.s	image_fader_out_quit
-	move.w	#FALSE,ifo_rgb8_active(a3)
+	move.w	#FALSE,ifo_active(a3)
 image_fader_out_quit
 	movem.l (a7)+,a4-a6
 	rts
 
-
 	RGB8_COLOR_FADER if
-
 
 	COPY_RGB8_COLORS_TO_COPPERLIST if,pf1,cl1,cl1_COLOR00_high1,cl1_COLOR00_low1
 
 
+; Scroll-Logo-Left
 	CNOP 0,4
 scroll_logo_left_in
 	tst.w	slli_active(a3)
@@ -1029,7 +1026,7 @@ scroll_logo_left_in
 	sub.w	d1,d0			; x centering
 	addq.w	#slli_x_angle_speed,d2
 	move.w	d2,slli_x_angle(a3)
-	moveq	#lg_image_y_position,d1 ; y
+	MOVEF.W	lg_image_y_position,d1
 	MOVEF.W lg_image_y_size,d2
 	add.w	d1,d2			; VSTOP
 	lea	spr_pointers_display(pc),a2
@@ -1061,7 +1058,7 @@ scroll_logo_left_out
 	sub.w	d1,d0			; x centering
 	addq.w	#sllo_x_angle_speed,d2
 	move.w	d2,sllo_x_angle(a3) 
-	moveq	#lg_image_y_position,d1 ; Y
+	MOVEF.W	lg_image_y_position,d1
 	MOVEF.W lg_image_y_size,d2
 	add.w	d1,d2			; VSTOP
 	lea	spr_pointers_display(pc),a2
@@ -1077,6 +1074,7 @@ scroll_logo_left_out_quit
 	rts
 
 
+; Effects handler
 	CNOP 0,4
 effects_handler
 	moveq	#INTF_SOFTINT,d1
@@ -1108,9 +1106,9 @@ effects_handler_quit
 	rts
 	CNOP 0,4
 eh_start_image_fader_in
-	clr.w	ifi_rgb8_active(a3)
-	move.w	#if_rgb8_colors_number*3,if_rgb8_colors_counter(a3)
-	clr.w	if_rgb8_copy_colors_active(a3)
+	clr.w	ifi_active(a3)
+	move.w	#if_colors_number*3,if_colors_counter(a3)
+	clr.w	if_copy_colors_active(a3)
 	bra.s	effects_handler_quit
 	CNOP 0,4
 eh_start_scroll_logo_left_in
@@ -1118,7 +1116,7 @@ eh_start_scroll_logo_left_in
 	bra.s	effects_handler_quit
 	CNOP 0,4
 eh_stop_image_fader_in
-	move.w	#FALSE,ifi_rgb8_active(a3)
+	move.w	#FALSE,ifi_active(a3)
 	bra.s	effects_handler_quit
 	CNOP 0,4
 eh_start_vert_text_scroll
@@ -1130,9 +1128,9 @@ eh_stop_vert_text_scroll
 	bra.s	effects_handler_quit
 	CNOP 0,4
 eh_start_image_fader_out
-	clr.w	ifo_rgb8_active(a3)
-	move.w	#if_rgb8_colors_number*3,if_rgb8_colors_counter(a3)
-	clr.w	if_rgb8_copy_colors_active(a3)
+	clr.w	ifo_active(a3)
+	move.w	#if_colors_number*3,if_colors_counter(a3)
+	clr.w	if_copy_colors_active(a3)
 	bra.s	effects_handler_quit
 	CNOP 0,4
 eh_start_scroll_logo_left_out
@@ -1146,7 +1144,6 @@ eh_stop_all
 
 	INCLUDE "int-autovectors-handlers.i"
 
-
 	CNOP 0,4
 nmi_interrupt_server
 	rts
@@ -1159,20 +1156,20 @@ nmi_interrupt_server
 
 
 	CNOP 0,4
-pf1_rgb8_color_table
+pf1_color_table
 	REPT pf1_colors_number
 	DC.L color00_bits
 	ENDR
 
 
 	CNOP 0,4
-spr_rgb8_color_table_logo
+spr_color_table_logo
 ; Attached sprite0/1
 	INCLUDE "RasterMaster:colorpalettes/64x256x16-Group-Logo.ct"
 
 
 	CNOP 0,4
-spr_rgb8_color_table_vert_text_scroll
+spr_color_table_vert_text_scroll
 ; Sprite0
 	REPT 4
 	DC.L color00_bits
@@ -1229,11 +1226,11 @@ vts_chars_image_pointers
 
 ; Image-Fader
 	CNOP 0,4
-ifi_rgb8_color_table
+ifi_color_table
 	INCLUDE "RasterMaster:colorpalettes/352x256x128-Title.ct"
 
 	CNOP 0,4
-ifo_rgb8_color_table
+ifo_color_table
 	REPT pf1_colors_number
 	DC.L color00_bits
 	ENDR

@@ -149,7 +149,7 @@ bplcon4_bits			EQU 0
 diwhigh_bits			EQU (((display_window_hstop&$100)>>8)*DIWHIGHF_HSTOP8)|(((display_window_vstop&$700)>>8)*DIWHIGHF_VSTOP8)|(((display_window_hstart&$100)>>8)*DIWHIGHF_HSTART8)|((display_window_vstart&$700)>>8)
 
 cl2_display_x_size		EQU 352
-cl2_display_width		EQU cl2_display_x_size/8
+cl2_chunky_columns_number	EQU cl2_display_x_size/8
 cl2_display_y_size		EQU visible_lines_number
 cl2_hstart1			EQU display_window_hstart-(1*CMOVE_SLOT_PERIOD)-4
 cl2_vstart1			EQU MINROW
@@ -374,22 +374,22 @@ save_a7				RS.L 1
 
 ; Vert-Colorscroll3.1.1.2
 vcs3112_active			RS.W 1
-vcs3112_bplam_table_start	RS.W 1
+vcs3112_table_start		RS.W 1
 vcs3112_step1_angle		RS.W 1
 
 ; Vert-Colorscroll3.1.2.1
 vcs3121_active			RS.W 1
-vcs3121_bplam_table_start	RS.W 1
+vcs3121_table_start		RS.W 1
 vcs3121_step1_angle		RS.W 1
 
 ; Vert-Colorscroll3.1.2.2
 vcs3122_active			RS.W 1
-vcs3122_bplam_table_start	RS.W 1
+vcs3122_table_start		RS.W 1
 vcs3122_step2_angle		RS.W 1
 
 ; Vert-Colorscroll3.1.1.1
 vcs3111_active			RS.W 1
-vcs3111_bplam_table_start	RS.W 1
+vcs3111_table_start		RS.W 1
 vcs3111_step2_angle		RS.W 1
 
 ; Blind-Fader
@@ -426,23 +426,23 @@ init_main_variables
 	moveq	#FALSE,d1
 	move.w	d1,vcs3112_active(a3)
 	moveq	#TRUE,d0
-	move.w	d0,vcs3112_bplam_table_start(a3)
-	moveq	#sine_table_length/4,d2
+	move.w	d0,vcs3112_table_start(a3)
+	MOVEF.W	sine_table_length/4,d2	; 90°
 	move.w	d2,vcs3112_step1_angle(a3) ; 90°
 
 ; Vert-Colorscroll3.1.2.1
 	move.w	d1,vcs3121_active(a3)
-	move.w	d0,vcs3121_bplam_table_start(a3)
+	move.w	d0,vcs3121_table_start(a3)
 	move.w	d2,vcs3121_step1_angle(a3) ; 90°
 
 ; Vert-Colorscroll3.1.2.2
 	move.w	d1,vcs3122_active(a3)
-	move.w	d0,vcs3122_bplam_table_start(a3)
+	move.w	d0,vcs3122_table_start(a3)
 	move.w	d2,vcs3122_step2_angle(a3) ; 90°
 
 ; Vert-Colorscroll3.1.1.1
 	move.w	d1,vcs3111_active(a3)
-	move.w	d0,vcs3111_bplam_table_start(a3)
+	move.w	d0,vcs3111_table_start(a3)
 	move.w	d2,vcs3111_step2_angle(a3) ; 90°
 
 ; Blind-Fader
@@ -470,7 +470,7 @@ init_main
 	CNOP 0,4
 init_colors
 	CPU_SELECT_COLOR_HIGH_BANK 0
-	CPU_LOAD_COLORMAP_HIGH COLOR00,32,pf1_rgb8_color_table
+	CPU_LOAD_COLORMAP_HIGH COLOR00,32,pf1_color_table
 	CPU_SELECT_COLOR_HIGH_BANK 1
 	CPU_LOAD_COLORMAP_HIGH COLOR00,32
 	CPU_SELECT_COLOR_HIGH_BANK 2
@@ -487,7 +487,7 @@ init_colors
 	CPU_LOAD_COLORMAP_HIGH COLOR00,32
 
 	CPU_SELECT_COLOR_LOW_BANK 0
-	CPU_LOAD_COLORMAP_LOW COLOR00,32,pf1_rgb8_color_table
+	CPU_LOAD_COLORMAP_LOW COLOR00,32,pf1_color_table
 	CPU_SELECT_COLOR_LOW_BANK 1
 	CPU_LOAD_COLORMAP_LOW COLOR00,32
 	CPU_SELECT_COLOR_LOW_BANK 2
@@ -580,13 +580,14 @@ beam_routines_quit
 	SET_COPPERLIST cl2
 
 
+; Vert-Colourscroll
 	CNOP 0,4
 vert_colorscroll3112
 	movem.l a3-a6,-(a7)
 	move.l	a7,save_a7(a3)	
 	tst.w	vcs3112_active(a3)
 	bne	vert_colorscroll3112_quit
-	move.w	vcs3112_bplam_table_start(a3),d2
+	move.w	vcs3112_table_start(a3),d2
 	move.w	d2,d0		
 	move.w	vcs3112_step1_angle(a3),d4
 	IFEQ vcs3112_bplam_table_length_256
@@ -596,21 +597,21 @@ vert_colorscroll3112
 		MOVEF.W vcs3112_bplam_table_size-1,d3 ; overflow
 		and.w	d3,d0		; remove overflow
 	ENDC
-	move.w	d0,vcs3112_bplam_table_start(a3) 
+	move.w	d0,vcs3112_table_start(a3) 
 	move.w	d4,d0		
 	addq.b	#vcs3112_step1_angle_speed,d0
 	move.w	d0,vcs3112_step1_angle(a3) 
 	MOVEF.L (cl2_extension1_size*(cl2_display_y_size/2))+LONGWORD_SIZE,d5
 	move.l	extra_memory(a3),a0	; BPLAM table
 	move.l	cl2_construction2(a3),a1 
-	ADDF.W	cl2_extension1_entry+cl2_ext1_BPLCON4_1+WORD_SIZE+(((cl2_display_width/2)-1)*LONGWORD_SIZE)+(((cl2_display_y_size/2)-1)*cl2_extension1_size),a1 ; 2nd quadrant
+	ADDF.W	cl2_extension1_entry+cl2_ext1_BPLCON4_1+WORD_SIZE+(((cl2_chunky_columns_number/2)-1)*LONGWORD_SIZE)+(((cl2_display_y_size/2)-1)*cl2_extension1_size),a1 ; 2nd quadrant
 	lea	LONGWORD_SIZE(a1),a2	; 1st quadrant
 	lea	sine_table,a3
 	lea	cl2_extension1_size(a1),a4 ; 3rd quadrant
 	lea	cl2_extension1_size(a2),a5 ; 4th quadrant
 	move.w	#cl2_extension1_size,a6
 	move.w	#(cl2_extension1_size*(cl2_display_y_size/2))-LONGWORD_SIZE,a7
-	moveq	#(cl2_display_width/2)-1,d7 ; number of columns
+	MOVEF.W	(cl2_chunky_columns_number/2)-1,d7 ; number of columns
 vert_colorscroll3112_loop1
 	move.w	d2,d1			; table start
 	MOVEF.W (cl2_display_y_size/2)-1,d6
@@ -652,14 +653,13 @@ vert_colorscroll3112_quit
 	movem.l (a7)+,a3-a6
 	rts
 
-
 	CNOP 0,4
 vert_colorscroll3121
 	movem.l a3-a6,-(a7)
 	move.l	a7,save_a7(a3)	
 	tst.w	vcs3121_active(a3)
 	bne	vert_colorscroll3121_quit
-	move.w	vcs3121_bplam_table_start(a3),d2
+	move.w	vcs3121_table_start(a3),d2
 	move.w	d2,d0		
 	move.w	vcs3121_step1_angle(a3),d4
 	IFEQ vcs3121_bplam_table_length_256
@@ -669,21 +669,21 @@ vert_colorscroll3121
 		addq.w	#vcs3121_speed,d0 ; increase table start
 		and.w	d3,d0		; remove overflow
 	ENDC
-	move.w	d0,vcs3121_bplam_table_start(a3) 
+	move.w	d0,vcs3121_table_start(a3) 
 	move.w	d4,d0		
 	addq.b	#vcs3121_step1_angle_speed,d0
 	move.w	d0,vcs3121_step1_angle(a3) 
 	MOVEF.L (cl2_extension1_size*(cl2_display_y_size/2))+LONGWORD_SIZE,d5
 	move.l	extra_memory(a3),a0	; BPLAM table
 	move.l	cl2_construction2(a3),a1 
-	ADDF.W	cl2_extension1_entry+cl2_ext1_BPLCON4_1+WORD_SIZE+(((cl2_display_width/2)-1)*LONGWORD_SIZE)+(((cl2_display_y_size/2)-1)*cl2_extension1_size),a1 ; 2nd quadrant
-	lea	LONGWORD_SIZE(a1),a2 ; 1st quadrant
+	ADDF.W	cl2_extension1_entry+cl2_ext1_BPLCON4_1+WORD_SIZE+(((cl2_chunky_columns_number/2)-1)*LONGWORD_SIZE)+(((cl2_display_y_size/2)-1)*cl2_extension1_size),a1 ; 2nd quadrant
+	lea	LONGWORD_SIZE(a1),a2	; 1st quadrant
 	lea	sine_table,a3
 	lea	cl2_extension1_size(a1),a4 ; 3rd quadrant
 	lea	cl2_extension1_size(a2),a5 ; 4th quadrant
 	move.w	#cl2_extension1_size,a6
 	move.w	#(cl2_extension1_size*(cl2_display_y_size/2))-4,a7
-	moveq	#(cl2_display_width/2)-1,d7
+	MOVEF.W	(cl2_chunky_columns_number/2)-1,d7
 vert_colorscroll3121_loop1
 	move.w	d2,d1			; table start
 	MOVEF.W (cl2_display_y_size/2)-1,d6
@@ -725,14 +725,13 @@ vert_colorscroll3121_quit
 	movem.l (a7)+,a3-a6
 	rts
 
-
 	CNOP 0,4
 vert_colorscroll3122
 	movem.l a3-a6,-(a7)
 	move.l	a7,save_a7(a3)	
 	tst.w	vcs3122_active(a3)
 	bne	vert_colorscroll3122_quit
-	move.w	vcs3122_bplam_table_start(a3),d2
+	move.w	vcs3122_table_start(a3),d2
 	move.w	d2,d0		
 	move.w	vcs3122_step2_angle(a3),d4
 	IFEQ vcs3122_bplam_table_length_256
@@ -742,21 +741,21 @@ vert_colorscroll3122
 		addq.w	#vcs3122_speed,d0 ; increase table start
 		and.w	d3,d0		; remove overflow
 	ENDC
-	move.w	d0,vcs3122_bplam_table_start(a3) 
+	move.w	d0,vcs3122_table_start(a3) 
 	move.w	d4,d0		
 	addq.b	#vcs3122_step2_angle_speed,d0
 	move.w	d0,vcs3122_step2_angle(a3) 
 	MOVEF.L (cl2_extension1_size*(cl2_display_y_size/2))+LONGWORD_SIZE,d5
 	move.l	extra_memory(a3),a0	; BPLAM table
 	move.l	cl2_construction2(a3),a1 
-	ADDF.W	cl2_extension1_entry+cl2_ext1_BPLCON4_1+WORD_SIZE+(((cl2_display_width/2)-1)*LONGWORD_SIZE)+(((cl2_display_y_size/2)-1)*cl2_extension1_size),a1 ; 2nd quadrant
+	ADDF.W	cl2_extension1_entry+cl2_ext1_BPLCON4_1+WORD_SIZE+(((cl2_chunky_columns_number/2)-1)*LONGWORD_SIZE)+(((cl2_display_y_size/2)-1)*cl2_extension1_size),a1 ; 2nd quadrant
 	lea	LONGWORD_SIZE(a1),a2	; 1st quadrant
 	lea	sine_table,a3
 	lea	cl2_extension1_size(a1),a4 ; 3rd quadrant
 	lea	cl2_extension1_size(a2),a5 ; 4th quadrant
 	move.w	#cl2_extension1_size,a6
 	move.w	#(cl2_extension1_size*(cl2_display_y_size/2))-LONGWORD_SIZE,a7
-	moveq	#(cl2_display_width/2)-1,d7 ; number of columns
+	MOVEF.W	(cl2_chunky_columns_number/2)-1,d7
 vert_colorscroll3122_loop1
 	move.w	d2,d1			; table start
 	MOVEF.W (cl2_display_y_size/2)-1,d6
@@ -798,14 +797,13 @@ vert_colorscroll3122_quit
 	movem.l (a7)+,a3-a6
 	rts
 
-
 	CNOP 0,4
 vert_colorscroll3111
 	movem.l a3-a6,-(a7)
 	move.l	a7,save_a7(a3)	
 	tst.w	vcs3111_active(a3)
 	bne	vert_colorscroll3111_quit
-	move.w	vcs3111_bplam_table_start(a3),d2
+	move.w	vcs3111_table_start(a3),d2
 	move.w	d2,d0		
 	move.w	vcs3111_step2_angle(a3),d4
 	IFEQ vcs3111_bplam_table_length_256
@@ -815,21 +813,21 @@ vert_colorscroll3111
 		MOVEF.W vcs3111_bplam_table_size-1,d3 ; overflow
 		and.w	d3,d0		; remove overlow
 	ENDC
-	move.w	d0,vcs3111_bplam_table_start(a3) 
+	move.w	d0,vcs3111_table_start(a3) 
 	move.w	d4,d0		
 	addq.b	#vcs3111_step2_angle_speed,d0
 	move.w	d0,vcs3111_step2_angle(a3) 
 	MOVEF.L (cl2_extension1_size*(cl2_display_y_size/2))+LONGWORD_SIZE,d5
 	move.l	extra_memory(a3),a0	; BPLAM table
 	move.l	cl2_construction2(a3),a1 
-	ADDF.W	cl2_extension1_entry+cl2_ext1_BPLCON4_1+WORD_SIZE+(((cl2_display_width/2)-1)*LONGWORD_SIZE)+(((cl2_display_y_size/2)-1)*cl2_extension1_size),a1 ; 2nd quadrant
+	ADDF.W	cl2_extension1_entry+cl2_ext1_BPLCON4_1+WORD_SIZE+(((cl2_chunky_columns_number/2)-1)*LONGWORD_SIZE)+(((cl2_display_y_size/2)-1)*cl2_extension1_size),a1 ; 2nd quadrant
 	lea	LONGWORD_SIZE(a1),a2	; 1st quadrant
 	lea	sine_table,a3
 	lea	cl2_extension1_size(a1),a4 ; 3rd quadrant
 	lea	cl2_extension1_size(a2),a5 ; 4th quadrant
 	move.w	#cl2_extension1_size,a6
 	move.w	#(cl2_extension1_size*(cl2_display_y_size/2))-LONGWORD_SIZE,a7
-	moveq	#(cl2_display_width/2)-1,d7 ; number of columns
+	MOVEF.W	(cl2_chunky_columns_number/2)-1,d7 ; number of columns
 vert_colorscroll_loop1
 	move.w	d2,d1			; table start
 	MOVEF.W (cl2_display_y_size/2)-1,d6
@@ -872,6 +870,7 @@ vert_colorscroll3111_quit
 	rts
 
 
+; Blind-Fader
 	CNOP 0,4
 blind_fader_in
 	move.l	a4,-(a7)
@@ -880,7 +879,7 @@ blind_fader_in
 	move.w	bf_registers_table_start(a3),d2
 	move.w	d2,d0
 	addq.w	#bf_speed,d0		; increase table start
-	cmp.w	#bf_registers_table_length/2,d0 ; end of table ?
+	cmp.w	#bf_registers_table_length/2,d0 ; overflow ?
 	ble.s	blind_fader_in_skip1
 	move.w	#FALSE,bfi_active(a3)
 blind_fader_in_skip1
@@ -898,30 +897,30 @@ blind_fader_in_skip1
 	ENDC
 	move.l	cl2_display(a3),a4
 	ADDF.W	cl2_extension1_entry+cl2_ext1_BPL1DAT,a4
-	moveq	#bf_lamellas_number-1,d7
+	MOVEF.W	bf_lamellas_number-1,d7
 blind_fader_in_loop1
 	move.w	d2,d1			; table start
-	moveq	#bf_lamella_height-1,d6
+	MOVEF.W	bf_lamella_height-1,d6
 blind_fader_in_loop2
-	move.w	(a0,d1.w*2),d0		; register address
+	move.w	(a0,d1.w*2),d0		; register address (NOOP or BPL1DAT)
 	IFNE cl2_size1
-		move.w	d0,(a1)
+		move.w	d0,(a1)		; register address
 		add.l	d4,a1		; next line
 	ENDC
 	IFNE cl2_size2
-		move.w	d0,(a2)
+		move.w	d0,(a2)		; register address
 		add.l	d4,a2		; next line
 	ENDC
-	move.w	d0,(a4)
+	move.w	d0,(a4)			; register address
 	addq.w	#bf_step1,d1		; next entry
 	add.l	d4,a4			; next line
-	cmp.w	d3,d1			; end of table ?
+	cmp.w	d3,d1			; overflow ?
 	blt.s	blind_fader_in_skip2
 	sub.w	d3,d1			; reset table start
 blind_fader_in_skip2
 	dbf	d6,blind_fader_in_loop2
 	addq.w	#bf_step2,d2		; increase table start
-	cmp.w	d3,d2			; end of table ?
+	cmp.w	d3,d2			; overflow ?
 	blt.s	blind_fader_in_skip3
 	sub.w	d3,d2			; reset table start
 blind_fader_in_skip3
@@ -929,7 +928,6 @@ blind_fader_in_skip3
 blind_fader_in_quit
 	move.l	(a7)+,a4
 	rts
-
 
 	CNOP 0,4
 blind_fader_out
@@ -959,30 +957,30 @@ blind_fader_out_skip2
 	ENDC
 	move.l	cl2_display(a3),a4
 	ADDF.W	cl2_extension1_entry+cl2_ext1_BPL1DAT,a4
-	moveq	#bf_lamellas_number-1,d7
+	MOVEF.W	bf_lamellas_number-1,d7
 blind_fader_out_loop1
 	move.w	d2,d1			; table start
-	moveq	#bf_lamella_height-1,d6
+	MOVEF.W	bf_lamella_height-1,d6
 blind_fader_out_loop2
-	move.w	(a0,d1.w*2),d0		; register address
+	move.w	(a0,d1.w*2),d0		; register address (NOOP or BPL1DAT)
 	IFNE cl2_size1
-		move.w	d0,(a1)
+		move.w	d0,(a1)		; register address
 		add.l	d4,a1		; next line
 	ENDC
 	IFNE cl2_size2
-		move.w	d0,(a2)
+		move.w	d0,(a2)		; register address
 		add.l	d4,a2		; next line
 	ENDC
-	move.w	d0,(a4)
+	move.w	d0,(a4)			; register address
 	addq.w	#bf_step1,d1		; next entry
 	add.l	d4,a4			; next line
-	cmp.w	d3,d1			; end of table ?
+	cmp.w	d3,d1			; overflow ?
 	blt.s	blind_fader_out_skip3
 	sub.w	d3,d1			; reset table start
 blind_fader_out_skip3
 	dbf	d6,blind_fader_out_loop2
 	addq.w	#bf_step2,d2		; increase table start
-	cmp.w	d3,d2			; end of table ?
+	cmp.w	d3,d2			; overflow ?
 	blt.s	blind_fader_out_skip4
 	sub.w	d3,d2			; reset table start
 blind_fader_out_skip4
@@ -992,6 +990,7 @@ blind_fader_out_quit
 	rts
 
 
+; Effects-Handler
 	CNOP 0,4
 effects_handler
 	moveq	#INTF_SOFTINT,d1
@@ -1074,7 +1073,6 @@ eh_stop_all
 
 	INCLUDE "int-autovectors-handlers.i"
 
-
 	CNOP 0,4
 nmi_interrupt_server
 	rts
@@ -1087,7 +1085,7 @@ nmi_interrupt_server
 
 
 	CNOP 0,4
-pf1_rgb8_color_table
+pf1_color_table
 	INCLUDE "RasterMaster:colorpalettes/02_vcs3112_Colorgradient.ct"
 
 

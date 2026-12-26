@@ -238,7 +238,7 @@ cl1_begin			RS.B 0
 
 	INCLUDE "copperlist1.i"
 
-cl1_BPLCON3_colormap_low			RS.L 1
+cl1_BPLCON3_colormap_low	RS.L 1
 cl1_WAIT1			RS.L 1
 cl1_WAIT2			RS.L 1
 cl1_INTREQ			RS.L 1
@@ -333,10 +333,10 @@ init_main
 	CNOP 0,4
 init_colors
 	CPU_SELECT_COLOR_HIGH_BANK 0
-	CPU_LOAD_COLORMAP_HIGH COLOR00,1,pf1_rgb8_color_table
+	CPU_LOAD_COLORMAP_HIGH COLOR00,1,pf1_color_table
 
 	CPU_SELECT_COLOR_LOW_BANK 0
-	CPU_LOAD_COLORMAP_LOW COLOR00,1,pf1_rgb8_color_table
+	CPU_LOAD_COLORMAP_LOW COLOR00,1,pf1_color_table
 	rts
 
 
@@ -374,7 +374,6 @@ main_quit
 
 	INCLUDE "int-autovectors-handlers.i"
 
-
 	CNOP 0,4
 nmi_interrupt_server
 	rts
@@ -387,7 +386,7 @@ nmi_interrupt_server
 
 
 	CNOP 0,4
-pf1_rgb8_color_table
+pf1_color_table
 	DC.L color00_bits
 
 

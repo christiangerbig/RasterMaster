@@ -150,7 +150,7 @@ bplcon4_bits			EQU 0
 diwhigh_bits			EQU (((display_window_hstop&$100)>>8)*DIWHIGHF_HSTOP8)|(((display_window_vstop&$700)>>8)*DIWHIGHF_VSTOP8)|(((display_window_hstart&$100)>>8)*DIWHIGHF_HSTART8)|((display_window_vstart&$700)>>8)
 
 cl1_display_x_size		EQU 352
-cl1_display_width		EQU cl1_display_x_size/8
+cl1_chunky_columns_number	EQU cl1_display_x_size/8
 cl1_display_y_size		EQU visible_lines_number
 cl1_hstart1			EQU display_window_hstart-(1*CMOVE_SLOT_PERIOD)-4
 cl1_vstart1			EQU MINROW
@@ -172,7 +172,7 @@ tccb_y_distance			EQU 16
 
 ; Clear-Blit
 tccb_clear_blit_x_size		EQU 16
-tccb_clear_blit_y_size		EQU cl1_display_y_size*(cl1_display_width+2)
+tccb_clear_blit_y_size		EQU cl1_display_y_size*(cl1_chunky_columns_number+2)
 tccb_bplcon4_bits		EQU bplcon4_bits
 
 ; Restore-Blit
@@ -346,7 +346,7 @@ extra_memory_size		RS.B 0
 save_a7				RS.L 1
 
 ; Colorcycle
-cc_color_table_start		RS.L 1
+cc_table_start			RS.L 1
 
 ; Twisted-Colorcycle-Bars
 tccb_y_angle			RS.W 1
@@ -384,7 +384,7 @@ init_main_variables
 
 ; Colorcycle
 	moveq	#0,d0
-	move.l	d0,cc_color_table_start(a3)
+	move.l	d0,cc_table_start(a3)
 	moveq	#FALSE,d1
 
 ; Twisted-Colorcycle-Bars
@@ -425,16 +425,16 @@ tccb_init_color_table
 	movem.l a4-a6,-(a7)
 ; vertikale Farbverläufe
 	lea	tccb_color_gradient(pc),a0
-	move.l	extra_memory(a3),a2	; Destination: Color table
+	move.l	extra_memory(a3),a2	; destination: colour table
 	move.w	#color_x_values_number*segments_number*LONGWORD_SIZE,a4
 	move.w	#color_x_values_number*1*LONGWORD_SIZE,a5
-	moveq	#segments_number-1,d7
+	MOVEF.W	segments_number-1,d7
 tccb_init_color_table_loop1
-	move.l	a2,a1			; color table
-	moveq	#color_y_values_number-1,d6
+	move.l	a2,a1			; colour table
+	MOVEF.W	color_y_values_number-1,d6
 tccb_init_color_table_loop2
 	move.l	(a0)+,(a1)		; copy RGB8
-	add.l	a4,a1			; next line in color table
+	add.l	a4,a1			; next line in colour table
 	dbf	d6,tccb_init_color_table_loop2
 	add.l	a5,a2			; next segment
 	dbf	d7,tccb_init_color_table_loop1
@@ -447,13 +447,15 @@ tccb_init_color_table_loop2
 		IFNE pf_colors_number-256
 init_colors
 			CPU_SELECT_COLOR_HIGH_BANK 7,bplcon3_bits3
-			CPU_LOAD_COLORMAP_HIGH COLOR31,1,pf1_rgb8_color_table
+			CPU_LOAD_COLORMAP_HIGH COLOR31,1,pf1_color_table
 			CPU_SELECT_COLOR_LOW_BANK 7,bplcon3_bits4
-			CPU_LOAD_COLORMAP_LOW COLOR31,1,pf1_rgb8_color_table
+			CPU_LOAD_COLORMAP_LOW COLOR31,1,pf1_color_table
 			rts
 		ENDC
 	ENDC
 
+
+; Twisted-Colorcycle-Bars
 	INIT_MIRROR_BPLAM_TABLE.B tccb,1,1,tccb_bars_number,color_y_values_number,extra_memory,a3,em_bplam_table
 
 
@@ -473,7 +475,7 @@ cl1_init_copperlist
 
 	CNOP 0,4
 cl1_init_colors
-	COP_LOAD_COLORMAP_HIGH COLOR00,32,pf1_rgb8_color_table
+	COP_LOAD_COLORMAP_HIGH COLOR00,32,pf1_color_table
 	COP_SELECT_COLOR_HIGH_BANK 1
 	COP_LOAD_COLORMAP_HIGH COLOR00,32
 	COP_SELECT_COLOR_HIGH_BANK 2
@@ -486,7 +488,7 @@ cl1_init_colors
 	COP_LOAD_COLORMAP_HIGH COLOR00,1
 
 	COP_SELECT_COLOR_LOW_BANK 0
-	COP_LOAD_COLORMAP_LOW COLOR00,32,pf1_rgb8_color_table
+	COP_LOAD_COLORMAP_LOW COLOR00,32,pf1_color_table
 	COP_SELECT_COLOR_LOW_BANK 1
 	COP_LOAD_COLORMAP_LOW COLOR00,32
 	COP_SELECT_COLOR_LOW_BANK 2
@@ -552,32 +554,32 @@ beam_routines_quit
 	SET_COPPERLIST cl1
 
 
+; Twisted-Colorcycle-Bars
 	CLEAR_BPLCON4_CHUNKY tccb,cl1,construction1,extension1,quick_clear_enabled
-
 
 	CNOP 0,4
 colorcycle
 	movem.l a4-a6,-(a7)
-	move.l	cc_color_table_start(a3),d3
+	move.l	cc_table_start(a3),d3
 	move.l	d3,d0		
 	addq.l	#cc_speed,d0		; next entry
 	cmp.l	#color_x_values_number*segments_number,d0
 	blt.s	colorcycle_skip1
 	sub.l	#color_x_values_number*segments_number,d0 ; reset table start
 colorcycle_skip1
-	move.l	d0,cc_color_table_start(a3)
-	move.w	#RB_NIBBLES_MASK,d4
-	moveq	#1<<3,d5		; color registers counter
-	move.l	extra_memory(a3),a1	; color table
+	move.l	d0,cc_table_start(a3)
+	MOVEF.W	RB_NIBBLES_MASK,d4
+	moveq	#1<<3,d5		; colour registers counter
+	move.l	extra_memory(a3),a1	; colour table
 	move.l	cl1_construction2(a3),a2 
 	ADDF.W	cl1_COLOR01_high1+WORD_SIZE,a2
 	move.w	#(color_x_values_number*segments_number)*LONGWORD_SIZE,a4
 	move.w	#cc_step,a5
 	move.w	#color_x_values_number*segments_number,a6 ; reset
-	moveq	#tccb_bars_number-1,d7
+	MOVEF.W	tccb_bars_number-1,d7
 colorcycle_loop1
-	lea	(a1,d3.l*4),a0		; color table offset
-	moveq	#(tccb_bar_height/2)-1,d6
+	lea	(a1,d3.l*4),a0		; colour table offset
+	MOVEF.W	(tccb_bar_height/2)-1,d6
 colorcycle_loop2
 	move.l	(a0),d0			; RGB8
 	move.l	d0,d2		
@@ -585,9 +587,9 @@ colorcycle_loop2
 	move.w	d0,(a2)			; colour high
 	RGB8_TO_RGB4_LOW d2,d1,d4
 	move.w	d2,cl1_COLOR01_low1-cl1_COLOR01_high1(a2) ; colour low
-	add.l	a4,a0			; next line in coor table
-	addq.w	#LONGWORD_SIZE,a2	; next color register
-	addq.b	#1<<3,d5		; increment color register counter
+	add.l	a4,a0			; next line in colour table
+	addq.w	#LONGWORD_SIZE,a2	; next colour register
+	addq.b	#1<<3,d5		; increment colour register counter
 	bne.s	colorcycle_skip2
 	addq.w	#LONGWORD_SIZE,a2	; skip CMOVE
 colorcycle_skip2
@@ -624,11 +626,11 @@ twisted_colorcycle_bars
 	move.w	#tccb_y_center,a6
 	move.w	d5,a7		
 	swap	d7 			; high word: overflow
-	move.w	#cl1_display_width-1,d7	; low word: loop counter
+	move.w	#cl1_chunky_columns_number-1,d7	; low word: loop counter
 tccb_get_y_coordinates_loop1
 	move.l	a5,a1			; BBPLAM table
 	swap	d7		 	; overflow
-	moveq	#tccb_bars_number-1,d6
+	MOVEF.W	tccb_bars_number-1,d6
 tccb_get_y_coordinates_loop2
 	move.l	(a0,d4.w*4),d0		; sin(w)
 	MULUF.L tccb_y_radius*4,d0,d1	; yr' = yr*sin(w)
@@ -637,9 +639,9 @@ tccb_get_y_coordinates_loop2
 	swap	d0			; /2^16
 	add.w	a6,d0			; y' + y center
 	MULUF.W cl1_extension1_size/4,d0,d1 ; y offset in cl
-	lea	(a2,d0.w*4),a4
-	movem.l (a1)+,d0-d3		; fetch 16x BPLAM
-	move.b	d0,cl1_extension1_size*3(a4) ; store BPLCON4 high
+	lea	(a2,d0.w*4),a4		; add cl address
+	movem.l (a1)+,d0-d3		; fetch 16 values
+	move.b	d0,cl1_extension1_size*3(a4) ; BPLCON4 high
 	swap	d0
 	move.b	d0,cl1_extension1_size*1(a4)
 	lsr.l	#8,d0
@@ -668,7 +670,7 @@ tccb_get_y_coordinates_loop2
 	move.b	d3,cl1_extension1_size*12(a4)
 	swap	d3
 	move.b	d3,cl1_extension1_size*14(a4)
-	movem.l (a1)+,d0-d3		; fetch 16x BPLAM
+	movem.l (a1)+,d0-d3		; fetch 16 values
 	move.b	d0,cl1_extension1_size*19(a4)
 	swap	d0
 	move.b	d0,cl1_extension1_size*17(a4)
@@ -712,12 +714,12 @@ tccb_get_y_coordinates_loop2
 	movem.l (a7)+,a3-a6
 	rts
 
-
 	IFNE tccb_quick_clear_enabled
-		RESTORE_BPLCON4_CHUNKY tccb,cl1,construction2,extension1,32
+		RESTORE_BPLCON4_CHUNKY tccb,cl1,construction2,extension1,CPU,32
 	ENDC
 
 
+; Blind-Fader
 	CNOP 0,4
 blind_fader_in
 	move.l	a4,-(a7)
@@ -725,8 +727,8 @@ blind_fader_in
 	bne.s	blind_fader_in_quit
 	move.w	bf_registers_table_start(a3),d2
 	move.w	d2,d0
-	addq.w	#bf_speed,d0		; increase table start
-	cmp.w	#bf_registers_table_length/WORD_SIZE,d0 ; end of table ?
+	addq.w	#bf_speed,d0
+	cmp.w	#bf_registers_table_length/WORD_SIZE,d0 ; overflow ?
 	ble.s	blind_fader_in_skip1
 	move.w	#FALSE,bfi_active(a3)
 blind_fader_in_skip1
@@ -744,30 +746,30 @@ blind_fader_in_skip1
 	ENDC
 	move.l	cl1_display(a3),a4
 	ADDF.W	cl1_extension1_entry+cl1_ext1_BPL1DAT,a4
-	moveq	#bf_lamellas_number-1,d7
+	MOVEF.W	bf_lamellas_number-1,d7
 blind_fader_in_loop1
 	move.w	d2,d1			; table start
-	moveq	#bf_lamella_height-1,d6
+	MOVEF.W	bf_lamella_height-1,d6
 blind_fader_in_loop2
-	move.w	(a0,d1.w*2),d0		; register address
+	move.w	(a0,d1.w*2),d0		; register address (NOOP or BPL1DAT)
 	IFNE cl1_size1
-		move.w	d0,(a1)
+		move.w	d0,(a1)		; register address
 		add.l	d4,a1		; next line
 	ENDC
 	IFNE cl1_size2
-		move.w	d0,(a2)
+		move.w	d0,(a2)		; register address
 		add.l	d4,a2		; next line
 	ENDC
-	move.w	d0,(a4)
+	move.w	d0,(a4)			; register address
 	addq.w	#bf_step1,d1		; next entry
 	add.l	d4,a4			; next line
-	cmp.w	d3,d1			; end of table ?
+	cmp.w	d3,d1			; overflow ?
 	blt.s	blind_fader_in_skip2
 	sub.w	d3,d1			; reset table start
 blind_fader_in_skip2
 	dbf	d6,blind_fader_in_loop2
 	addq.w	#bf_step2,d2		; increase table start
-	cmp.w	d3,d2			; end of table ?
+	cmp.w	d3,d2			; overflow ?
 	blt.s	blind_fader_in_skip3
 	sub.w	d3,d2			; reset table start
 blind_fader_in_skip3
@@ -776,7 +778,6 @@ blind_fader_in_quit
 	move.l	(a7)+,a4
 	rts
 
-
 	CNOP 0,4
 blind_fader_out
 	move.l	a4,-(a7)
@@ -784,7 +785,7 @@ blind_fader_out
 	bne.s	blind_fader_out_quit
 	move.w	bf_registers_table_start(a3),d2
 	move.w	d2,d0
-	subq.w	#bf_speed,d0		; decrease table start
+	subq.w	#bf_speed,d0
 	bpl.s	blind_fader_out_skip1
 	move.w	#FALSE,bfo_active(a3)
 	bra.s	blind_fader_out_skip2
@@ -805,30 +806,30 @@ blind_fader_out_skip2
 	ENDC
 	move.l	cl1_display(a3),a4
 	ADDF.W	cl1_extension1_entry+cl1_ext1_BPL1DAT,a4
-	moveq	#bf_lamellas_number-1,d7
+	MOVEF.W	bf_lamellas_number-1,d7
 blind_fader_out_loop1
 	move.w	d2,d1			; table start
-	moveq	#bf_lamella_height-1,d6
+	MOVEF.W	bf_lamella_height-1,d6
 blind_fader_out_loop2
-	move.w	(a0,d1.w*2),d0		; register address
+	move.w	(a0,d1.w*2),d0		; register address (NOOP or BPL1DAT)
 	IFNE cl1_size1
-		move.w	d0,(a1)
+		move.w	d0,(a1)		; register address
 		add.l	d4,a1		; next line
 	ENDC
 	IFNE cl1_size2
-		move.w	d0,(a2)
+		move.w	d0,(a2)		; register address
 		add.l	d4,a2		; next line
 	ENDC
-	move.w	d0,(a4)
+	move.w	d0,(a4)			; register address
 	addq.w	#bf_step1,d1		; next entry
 	add.l	d4,a4			; next line
-	cmp.w	d3,d1			; end of table ?
+	cmp.w	d3,d1			; overflow ?
 	blt.s	blind_fader_out_skip3
 	sub.w	d3,d1			; reset table start
 blind_fader_out_skip3
 	dbf	d6,blind_fader_out_loop2
 	addq.w	#bf_step2,d2		; increase table start
-	cmp.w	d3,d2			; end of table ?
+	cmp.w	d3,d2			; overflow ?
 	blt.s	blind_fader_out_skip4
 	sub.w	d3,d2			; reset table start
 blind_fader_out_skip4
@@ -838,6 +839,7 @@ blind_fader_out_quit
 	rts
 
 
+; Effects-Handler
 	CNOP 0,4
 effects_handler
 	moveq	#INTF_SOFTINT,d1
@@ -873,7 +875,6 @@ eh_stop_all
 
 	INCLUDE "int-autovectors-handlers.i"
 
-
 	CNOP 0,4
 nmi_interrupt_server
 	rts
@@ -886,7 +887,7 @@ nmi_interrupt_server
 
 
 	CNOP 0,4
-pf1_rgb8_color_table
+pf1_color_table
 	DC.L color00_bits
 	DS.L pf1_colors_number-1
 
@@ -903,7 +904,6 @@ tccb_color_gradient
 
 
 ; Blind-Fader
-; Tabelle mit Registeradressen
 	CNOP 0,2
 bf_registers_table
 	REPT bf_registers_table_length/2
